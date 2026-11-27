@@ -151,6 +151,10 @@ function validateAudioSettings(audio) {
   };
 }
 
+function validateAutoSellFilter(filter) {
+  return Object.fromEntries(rarityOrder.map(id => [id, typeof filter?.[id] === "boolean" ? filter[id] : true]));
+}
+
 function validateSaleRing(raw) {
   const { prices, next } = raw ?? {}, size = CONFIG.offline.historySize;
   return Array.isArray(prices) && prices.length <= size && prices.every(price => Number.isSafeInteger(price) && price > 0)
@@ -185,7 +189,7 @@ function validateSave(raw) {
     if (!allowed) return null;
   }
   const skills = { ...savedSkills };
-  if (legacy) skills.patron *= CONFIG.skills.patron.max / CONFIG.legacyBalance.skills.patron.max;
+  if (legacy) skills.patron = Math.round(skills.patron * CONFIG.skills.patron.max / CONFIG.legacyBalance.skills.patron.max);
   const zaboi = raw.zaboi === undefined ? "soft" : raw.zaboi;
   if (!zaboiUnlocked(zaboi, skills)) return null;
   const artifacts = raw.artifacts === undefined ? {} : raw.artifacts;
@@ -205,7 +209,8 @@ function validateSave(raw) {
   if (museumCarry !== null) {
     if (!prestigeCount || !Number.isInteger(museumCarry.count) || museumCarry.count < 1 || museumCarry.count > museum.length || !Number.isFinite(museumCarry.bonus)) return null;
     const exhibits = museum.slice(0, museumCarry.count), { appraiser, patron } = CONFIG.skills;
-    if (museumCarry.bonus < exhibitBonus(exhibits, 0, 0) || museumCarry.bonus > exhibitBonus(exhibits, appraiser.effects.museumPerType * appraiser.max, patron.effects.museumBoost * patron.max) + 1e-10) return null;
+    const maxPerType = Math.max(CONFIG.legacyBalance.museumPerTypeMax, appraiser.effects.museumPerType * appraiser.max);
+    if (museumCarry.bonus < exhibitBonus(exhibits, 0, 0) || museumCarry.bonus > exhibitBonus(exhibits, maxPerType, patron.effects.museumBoost * patron.max) + 1e-10) return null;
   }
   const validSpecimen = stone => validStone(stone, workshop.jewelerTaste);
   if (!Array.isArray(raw.showcase) || raw.showcase.length > CONFIG.minerals.length || !raw.showcase.every(validSpecimen) || new Set(raw.showcase.map(stone => stone.type)).size !== raw.showcase.length || (raw.best !== null && !validSpecimen(raw.best))) return null;
@@ -270,14 +275,17 @@ function validateSave(raw) {
   const lastSeen = Number.isSafeInteger(raw.lastSeen) && raw.lastSeen >= 0 ? raw.lastSeen : null;
   const offlineMs = restoredStats.drillEnabled && Number.isSafeInteger(raw.offlineMs) && raw.offlineMs > 0 ? Math.min(CONFIG.offline.maxMs, raw.offlineMs) : 0;
   const saleHistory = Object.fromEntries(zaboiIds.map(id => [id, validateSaleRing(raw.saleHistory?.[id] ?? (id === "soft" ? raw.saleHistory : undefined))]));
+  const { step, done } = raw.tutorial ?? {};
+  const tutorial = Number.isInteger(step) && step >= 0 && step < CONFIG.tutorial.length && typeof done === "boolean"
+    ? { step, done } : { step: 0, done: true };
   return {
-    version: SAVE_VERSION, balanceVersion: CONFIG.balanceVersion, treeHintSeen, coins: raw.coins,
+    version: SAVE_VERSION, balanceVersion: CONFIG.balanceVersion, treeHintSeen, coins: raw.coins, tutorial,
     crystals, prestigeCount, workshop, runStats: { coins: runStats.coins, maxDepth: runStats.maxDepth }, runBreaks, pendingAchievementCoins, legacyEconomyBonus,
     lastSeen, offlineMs, saleHistory,
     skills, zaboi, zaboiBreaks,
     depth, depthBreaks: raw.depthBreaks, totalBreaks: raw.totalBreaks, epicBreaks: raw.epicBreaks, veinBreaks: raw.veinBreaks,
     rock: { hp: rock.hp, seed: rock.seed, crackStage: rock.crackStage },
-    showcase: raw.showcase.map(copyStone), autoSell: raw.autoSell, best: raw.best ? copyStone(raw.best) : null,
+    showcase: raw.showcase.map(copyStone), autoSell: raw.autoSell, autoSellFilter: validateAutoSellFilter(raw.autoSellFilter), best: raw.best ? copyStone(raw.best) : null,
     finds: finds ? { stones: finds.stones.map(copyStone), index: finds.index } : null, cuts, perfectCuts,
     museum: [...museum], museumRecords: { ...museumRecords }, museumMilestones: [...museumMilestones], museumCarry: museumCarry && { count: museumCarry.count, bonus: museumCarry.bonus },
     artifacts: { ...artifacts }, pendingArtifact, unseenArtifacts,
@@ -290,6 +298,7 @@ function migrateLegacySave(raw) {
   const restored = newSaveState();
   restored.version = 3;
   delete restored.balanceVersion;
+  delete restored.tutorial;
   restored.rock = freshRock(CONFIG.legacyBalance.baseHits);
   restored.coins = raw.coins;
   const refund = (base, growth, from, to) => {
@@ -336,8 +345,9 @@ function migrateLegacySave(raw) {
   }
   restored.best = raw.best ? copyStone(raw.best) : null;
   // При одноразовой продаже старого инвентаря сохраняем курс до ребаланса.
-  const current = recomputeStats(restored), steel = restored.skills.steel, hammer = CONFIG.skills.hammer.effects.sale * restored.skills.hammer;
-  const multiplier = current.saleMultiplier / (1 + CONFIG.skills.steel.effects.sale * steel + hammer) * (1 + 0.25 * steel + hammer) * 2;
+  const current = recomputeStats(restored), { steel, hammer } = restored.skills;
+  const currentTool = 1 + CONFIG.skills.steel.effects.sale * steel + CONFIG.skills.hammer.effects.sale * hammer;
+  const multiplier = current.saleMultiplier / (currentTool * (1 + current.depthBonus)) * (1 + 0.25 * steel + 0.2 * hammer) * (1 + current.depthBonus / 0.8) * 2;
   for (const stone of raw.inventory) {
     creditCoins(stonePrice(stone, multiplier, 0), restored);
     if (!restored.best || stonePrice(stone, multiplier, 0) > stonePrice(restored.best, multiplier, 0) || (stonePrice(stone, multiplier, 0) === stonePrice(restored.best, multiplier, 0) && stone.weight > restored.best.weight)) {

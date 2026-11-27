@@ -1,10 +1,16 @@
 "use strict";
 
-const CACHE = "mine-v8";
+const CACHE = "mine-v9-tutorial";
 const SCOPE = self.registration.scope;
 const INDEX = new URL("./index.html", SCOPE);
 const ROOT = new URL(SCOPE).pathname;
-const SHELL = ["./index.html", "./storage.js?v=0.9.5-beta", "./audio.js?v=0.9.5-beta", "./sw.js", "./manifest.webmanifest"];
+const SHELL = [
+  "./index.html", "./styles.css?v=0.9.5-beta", "./styles-progression.css?v=0.9.5-beta",
+  "./bootstrap.js?v=0.9.5-beta", "./storage.js?v=0.9.5-beta", "./audio.js?v=0.9.5-beta", "./config.js?v=0.9.5-beta",
+  "./render.js?v=0.9.5-beta", "./game.js?v=0.9.5-beta", "./skills.js?v=0.9.5-beta", "./meta.js?v=0.9.5-beta",
+  "./ui.js?v=0.9.5-beta", "./tutorial.js?v=0.9.5-beta", "./ui-debug.js?v=0.9.5-beta", "./self-check-progression.js?v=0.9.5-beta",
+  "./self-check.js?v=0.9.5-beta", "./main.js?v=0.9.5-beta", "./sw.js", "./manifest.webmanifest"
+];
 const ICONS = ["./icon-192.png", "./icon-512.png"];
 const freshRequest = path => new Request(new URL(path, SCOPE), { cache: "reload" });
 
