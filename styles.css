@@ -110,6 +110,8 @@
     .mining-hint { position: absolute; inset: auto 0 15px; z-index: 1; margin: 0; color: #b2c1d2; font-size: 10px; font-weight: 550; letter-spacing: 0.13em; text-align: center; pointer-events: none; }
     .mining-hint span { display: block; margin-top: 6px; color: var(--faint); font-size: 10px; font-weight: 400; letter-spacing: 0; }
     .tutorial-active .mining-hint { visibility: hidden; }
+    #update-banner { position: relative; z-index: 1; display: flex; flex: none; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 4px 2px 10px; border: 1px solid #22e0ff3d; border-radius: 9px; background: #101a2a; color: #c7f7ff; font-size: 12px; pointer-events: none; }
+    #update-banner button { min-height: 36px; pointer-events: auto; }
     .dock { flex: none; display: flex; justify-content: center; gap: 10px; padding-top: 9px; }
     .dock button { position: relative; flex: 1; min-width: 0; max-width: 250px; min-height: 48px; padding: 8px 4px; border: 1px solid #7f8fff55; border-radius: 11px; background: linear-gradient(130deg, #252a44, #161d31); color: #d6dcff; font-size: 10px; font-weight: 650; letter-spacing: 0.1em; }
     #open-tree { --glow: #7f8fff66; }

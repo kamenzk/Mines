@@ -1,5 +1,52 @@
     "use strict";
 
+    function initUpdateBanner() {
+      if (!HOSTED) return;
+      const banner = document.getElementById("update-banner");
+      if (!banner) return;
+      const button = banner.querySelector("button"), workers = navigator.serviceWorker;
+      let checking = false;
+
+      async function checkVersion() {
+        if (!navigator.onLine) { banner.hidden = true; return; }
+        if (checking) return;
+        checking = true;
+        try {
+          const response = await fetch("./version.json", { cache: "no-store" });
+          const version = response.ok ? (await response.json())?.version : null;
+          banner.hidden = !navigator.onLine || typeof version !== "string" || !version || version === VERSION;
+        } catch (_) { banner.hidden = true; }
+        finally { checking = false; }
+      }
+
+      async function updateWorker() {
+        const registration = await workers?.getRegistration();
+        if (!registration) return;
+        await registration.update();
+        if (!registration.installing && !registration.waiting) return;
+        registration.waiting?.postMessage({ type: "SKIP_WAITING" });
+        await new Promise(resolve => workers.addEventListener("controllerchange", resolve, { once: true }));
+      }
+
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        persistSave();
+        let timer;
+        try {
+          await Promise.race([updateWorker(), new Promise(resolve => { timer = setTimeout(resolve, 2000); })]);
+        } catch (_) { /* Перезагружаем, даже если обновить воркер не удалось. */ }
+        finally { clearTimeout(timer); location.reload(); }
+      });
+
+      workers?.addEventListener("controllerchange", checkVersion);
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVersion(); });
+      window.addEventListener("focus", checkVersion);
+      window.addEventListener("offline", checkVersion);
+      setInterval(checkVersion, 60000);
+      checkVersion();
+    }
+    document.addEventListener("DOMContentLoaded", initUpdateBanner);
+
     let lockInputUntil = 0, overlayPress = null;
 
     function lockOverlayInput() {

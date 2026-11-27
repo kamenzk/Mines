@@ -10,8 +10,8 @@
   <meta name="description" content="Шахта — процедурный кликер. Раскалывай породу, открывай минералы и спускайся глубже. Работает без интернета.">
   <title>Шахта — добывай глубже</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./styles.css?v=0.9.5-beta">
-  <link rel="stylesheet" href="./styles-progression.css?v=0.9.5-beta">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles-progression.css">
 </head>
 <body>
   <main id="game" aria-label="Шахта">
@@ -51,6 +51,10 @@
     <div id="prestige-hud" hidden>
       <button id="open-prestige" class="panel-link" type="button" aria-haspopup="dialog" aria-controls="prestige-overlay">ПРЕСТИЖ</button>
       <div id="prestige-hud-preview" class="prestige-preview"></div>
+    </div>
+    <div id="update-banner" hidden>
+      <span role="status">Доступно обновление</span>
+      <button class="panel-link" type="button">ОБНОВИТЬ</button>
     </div>
     <div class="dock">
       <button id="open-tree" type="button" aria-haspopup="dialog" aria-controls="tree-overlay">ДРЕВО<span id="tree-dot" class="tree-dot" aria-hidden="true" hidden></span></button>
@@ -332,19 +336,19 @@
   <div id="toast" role="status" aria-live="polite"></div>
   <p id="announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
   <noscript>Для игры включи JavaScript. Интернет и установка не нужны.</noscript>
-  <script src="./bootstrap.js?v=0.9.5-beta"></script>
-  <script src="./storage.js?v=0.9.5-beta"></script>
-  <script src="./audio.js?v=0.9.5-beta"></script>
-  <script src="./config.js?v=0.9.5-beta"></script>
-  <script src="./render.js?v=0.9.5-beta"></script>
-  <script src="./game.js?v=0.9.5-beta"></script>
-  <script src="./skills.js?v=0.9.5-beta"></script>
-  <script src="./meta.js?v=0.9.5-beta"></script>
-  <script src="./ui.js?v=0.9.5-beta"></script>
-  <script src="./tutorial.js?v=0.9.5-beta"></script>
-  <script src="./ui-debug.js?v=0.9.5-beta"></script>
-  <script src="./self-check-progression.js?v=0.9.5-beta"></script>
-  <script src="./self-check.js?v=0.9.5-beta"></script>
-  <script src="./main.js?v=0.9.5-beta"></script>
+  <script src="./bootstrap.js"></script>
+  <script src="./storage.js"></script>
+  <script src="./audio.js"></script>
+  <script src="./config.js"></script>
+  <script src="./render.js"></script>
+  <script src="./game.js"></script>
+  <script src="./skills.js"></script>
+  <script src="./meta.js"></script>
+  <script src="./ui.js"></script>
+  <script src="./tutorial.js"></script>
+  <script src="./ui-debug.js"></script>
+  <script src="./self-check-progression.js"></script>
+  <script src="./self-check.js"></script>
+  <script src="./main.js"></script>
 </body>
 </html>
