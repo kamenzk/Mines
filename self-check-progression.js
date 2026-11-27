@@ -50,9 +50,10 @@
       console.assert(validateSave(noStatsV1)?.stats.coinsEarned === 90, "Доход старого сейва без счётчиков восстанавливается по старым ценам (13 + 30 + 47)");
       const beforeFaces = asV3(newSaveState());
       Object.assign(beforeFaces, { balanceVersion: 2, coins: 5432, depth: 27, depthBreaks: 11, totalBreaks: 323, veinBreaks: 24, rock: { hp: 15, seed: 321, crackStage: 1 },
-        museum: CONFIG.minerals.slice(0, 10).map(mineral => mineral.id), museumMilestones: [3, 6, 10], saleHistory: { prices: [120, 180], next: 2 }, offlineMs: HOUR_MS });
+        museum: ["limonite", "quartz", "pyrite", "amethyst", "emerald", "ruby", "diamond", "cryolite", "meteorite", "obsidian"],
+        museumMilestones: [3, 6, 10], saleHistory: { prices: [120, 180], next: 2 }, offlineMs: HOUR_MS });
       Object.assign(beforeFaces.skills, { descent1: 1, descent2: 1, descent3: 1, core: 1, drill: 1, mineralCatalog: 1 });
-      Object.assign(beforeFaces.stats, { breaks: 323, maxDepth: 27, museumCount: 10 });
+      Object.assign(beforeFaces.stats, { breaks: 323, maxDepth: 27, museumCount: beforeFaces.museum.length });
       beforeFaces.achievements.add("museum-10");
       for (const id of ["abyss", "hardSeam", "crystalFace"]) delete beforeFaces.skills[id];
       delete beforeFaces.zaboi; delete beforeFaces.zaboiBreaks; delete beforeFaces.stats.byRarity.mythic;
@@ -63,7 +64,7 @@
         && !migratedFaces.saleHistory.hard.prices.length && !migratedFaces.saleHistory.crystal.prices.length && migratedFaces.stats.byRarity.mythic === 0
         && !migratedFaces.skills.abyss && !migratedFaces.skills.hardSeam && !migratedFaces.skills.crystalFace
         && migratedFaces.achievements.has("museum-10") && !achievementsById["museum-10"].check(migratedFaces.stats)
-        && serializeSave(validateSave(migratedFaces)) === serializeSave(migratedFaces) && serializeSave(beforeFaces) === beforeFacesJSON, "Баланс 2 сохраняет прогресс, старую музейную награду и цены; новый каталог требует все 15 видов");
+        && serializeSave(validateSave(migratedFaces)) === serializeSave(migratedFaces) && serializeSave(beforeFaces) === beforeFacesJSON, "Баланс 2 сохраняет прогресс, старую музейную награду и цены; новый каталог требует все виды");
       const beyondCap = validateSave({ ...beforeFaces, depth: 41 });
       console.assert(beyondCap?.depth === 30 && beyondCap.stats.maxDepth === 41 && beyondCap.runStats.maxDepth === 41 && !beyondCap.skills.abyss && !recordBreak(beyondCap).descended
         && beyondCap.depthBreaks === 12 && beyondCap.veinBreaks === 5 && !!validateSave(beyondCap), "Старую глубину выше 30 ограничиваем, сохраняя рекорд и остаток прогресса без покупки Бездны");
@@ -74,7 +75,7 @@
       console.assert(calculateOfflineReward(offline) === null, "Нет буров — нет оффлайн-дохода");
       offline.skills.drill = 1;
       const oneHour = calculateOfflineReward(offline);
-      console.assert(oneHour.breaks === 250 && oneHour.stones === 250 && oneHour.coins === 4067 && !oneHour.capped
+      console.assert(oneHour.breaks === 250 && oneHour.stones === 250 && oneHour.coins === 4210 && !oneHour.capped
         && calculateOfflineReward({ ...offline, offlineMs: 119999 }) === null && calculateOfflineReward({ ...offline, offlineMs: 120000 }).breaks === 8,
         "Базовый бур: три удара, пауза породы, КПД 65%, порог две минуты и средняя цена обычных без продаж");
       const cappedOffline = calculateOfflineReward({ ...offline, offlineMs: 31 * 24 * HOUR_MS });

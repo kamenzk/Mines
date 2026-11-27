@@ -3,15 +3,20 @@
     function selfCheck() {
       console.assert([0, 1, 7, 8, 10].map(cascadeDelay).join() === "0,25,175,0,0", "Каскад ограничен восемью элементами");
       console.assert(screens.length === 11 && ["--dur-in", "--dur-out", "--dur-fast"].every(name => parseFloat(motionStyle.getPropertyValue(name)) > 0), "Нужна единая длительность переходов");
-      console.assert(CONFIG.minerals.length === 15 && new Set(CONFIG.minerals.map(mineral => mineral.id)).size === 15, "Нужны 15 уникальных минералов");
-      console.assert(mineralsByTier.map(pool => pool.length).join(",") === "3,4,5,2,1" && mineralsByTier.every((pool, i) => pool.every(mineral => mineral.rarity === rarityOrder[i])), "Неверные группы редкости");
+      console.assert(new Set(CONFIG.minerals.map(mineral => mineral.id)).size === CONFIG.minerals.length, "Идентификаторы минералов должны быть уникальны");
+      console.assert(mineralsByTier.every(pool => pool.length) && CONFIG.minerals.every((mineral, i, list) => mineral.rarity === rarityOrder[mineral.tier - 1]
+        && (!i || mineral.tier > list[i - 1].tier || (mineral.tier === list[i - 1].tier && mineral.pricePerGram >= list[i - 1].pricePerGram))), "Минералы должны быть сгруппированы по тирам и отсортированы по цене");
       console.assert(formatNumber(1248) === "1 248" && formatNumber(1250000) === "1.25M", "Неверный формат монет");
       console.assert(formatWeight(0.4) === "0.4 г" && formatWeight(340) === "340 г" && formatWeight(12400) === "12.4 кг", "Неверный формат веса");
       console.assert(stoneSize(0) === 18 && stoneSize(1e9) === 90 && stoneSize(340) > stoneSize(0.4), "Неверный размер камней");
       console.assert(treeIssues.length === 0 && checkSkillTree({ ...CONFIG.skills, expertise: { ...CONFIG.skills.expertise, requires: "core" } }).some(issue => issue.includes("межветочная ссылка: expertise → core"))
         && checkSkillTree({ ...CONFIG.skills, hammer: { ...CONFIG.skills.hammer, requires: "hammer" } }).length > 0, "Проверка древа должна находить межветочные ссылки и циклы");
       console.assert(CONFIG.branches.map(branch => branch.angle).join() === "-90,0,90,135,180,-45,-135", "Неверные оси семи веток");
-      console.assert(CONFIG.minerals.map(mineral => mineral.pricePerGram).join() === "0.24,0.5,0.32,9,29,110,600,22,2,125,90,400,1300,300,20000", "Неверные цены за грамм");
+      console.assert(Object.entries({ limonite: 0.24, pyrite: 0.32, "smoky-quartz": 0.45, quartz: 0.5,
+        malachite: 6, amethyst: 9, azurite: 10, fluorite: 12, emerald: 29, kyanite: 34, topaz: 90, ruby: 110,
+        meteorite: 2, rhodochrosite: 16, cryolite: 22, morganite: 320, sapphire: 400, "watermelon-tourmaline": 420, diamond: 600, alexandrite: 1300,
+        obsidian: 125, "star-iron": 300, moonstone: 1500, "black-opal": 2200, "void-crystal": 20000
+      }).every(([id, price]) => mineralsById[id]?.pricePerGram === price), "Неверные цены за грамм");
       console.assert(Object.entries(CONFIG.legacyBalance.v1.skills).every(([id, old]) => {
         const skill = CONFIG.skills[id], max = { sharpen: 5, steel: 10, heft: 6, sift: 7, maintenance: 7, accurateEye: 6, dutyFree: 6, appraiser: 6, shelves: 6, patron: 15 }[id];
         return skill && skill.base >= 2.4 * old.base && Math.abs(skill.growth - old.growth - 0.25) < 1e-10 && (max === undefined || skill.max === max);
@@ -78,14 +83,15 @@
       const quartz = { type: "quartz", weight: 38, seed: 1 };
       console.assert(!base.museumUnlocked && base.museumBonus === 0 && base.showcaseSlots === 3 && !donateToMuseum(quartz, collector) && collector.museum.length === 0, "Без каталога сдача должна быть закрыта");
       collector.skills.mineralCatalog = 1;
+      const milestoneCounts = CONFIG.museumMilestones.map(milestone => milestone.count).join();
       CONFIG.minerals.forEach((mineral, index) => {
         const stone = { type: mineral.id, weight: mineral.minW, seed: index }, donation = donateToMuseum(stone, collector), current = recomputeStats(collector);
         const expectedMilestone = CONFIG.museumMilestones.find(milestone => milestone.count === index + 1);
         console.assert(donation && donation.refund === 0 && collector.coins === 1234 && collector.museum.length === index + 1 && !donateToMuseum(stone, collector), "Сдача бесплатна, не продаёт камень и не принимает дубликаты");
-        console.assert(donation.milestones.length === (expectedMilestone ? 1 : 0) && current.showcaseSlots === 3 + (index >= 2 ? 1 : 0) + (index >= 5 ? 1 : 0), "Вехи 3/6/10 должны выдаваться ровно один раз");
+        console.assert(donation.milestones.length === (expectedMilestone ? 1 : 0) && current.showcaseSlots === 3 + (index >= 2 ? 1 : 0) + (index >= 5 ? 1 : 0), "Музейные вехи должны выдаваться ровно один раз");
       });
       const fullMuseumBonus = CONFIG.minerals.reduce((sum, mineral) => sum + CONFIG.museumBonus[mineral.rarity], 0);
-      console.assert(collector.museumMilestones.join() === "3,6,10" && Math.abs(recomputeStats(collector).saleMultiplier - (1 + fullMuseumBonus) * 1.35) < 1e-10, "Полная коллекция должна давать все бонусы редкости и ×1.35");
+      console.assert(collector.museumMilestones.join() === milestoneCounts && Math.abs(recomputeStats(collector).saleMultiplier - (1 + fullMuseumBonus) * 1.35) < 1e-10, "Полная коллекция должна давать все бонусы редкости и ×1.35");
       recordMuseumWeight({ type: "limonite", weight: 80 }, collector); recordMuseumWeight({ type: "limonite", weight: 30 }, collector);
       console.assert(collector.museumRecords.limonite === 80 && collector.museum.length === CONFIG.minerals.length, "Более крупный образец обновляет рекорд без повторной сдачи");
       for (let level = 0; level <= CONFIG.skills.appraiser.max; level++) {
@@ -106,7 +112,7 @@
       collector.showcase = CONFIG.minerals.slice(0, 8).map((mineral, index) => ({ type: mineral.id, weight: mineral.minW, seed: index }));
       const savedCollector = serializeSave(collector), restoredCollector = validateSave(JSON.parse(savedCollector));
       console.assert(recomputeStats(collector).showcaseSlots === 8 && serializeSave(restoredCollector) === savedCollector && serializeSave(validateSave(restoredCollector)) === savedCollector, "Восемь слотов, коллекция, рекорды, вехи и уровни должны сохраняться без повторных наград");
-      console.assert(validateSave({ ...collector, museumMilestones: undefined }).museumMilestones.join() === "3,6,10" && validateSave({ ...collector, museumMilestones: [3, 3] }) === null
+      console.assert(validateSave({ ...collector, museumMilestones: undefined }).museumMilestones.join() === milestoneCounts && validateSave({ ...collector, museumMilestones: [3, 3] }) === null
         && validateSave({ ...collector, museum: ["quartz", "quartz"] }) === null && validateSave({ ...collector, museum: ["__proto__"] }) === null && validateSave({ ...collector, museumRecords: { quartz: Infinity } }) === null
         && validateSave({ ...collector, showcase: [...collector.showcase, { type: "meteorite", weight: 180, seed: 9 }] }) === null, "Повреждённые коллекции, рекорды, награды и лишние слоты отклоняются");
       const priced = newSaveState(); Object.assign(priced.skills, { sharpen: 1, steel: 1, descent1: 1, mineralCatalog: 1 });
@@ -122,15 +128,19 @@
         console.assert(rock.hp === 3 - hit && broken === (hit === 3), "Стартовая порода раскалывается после трёх ударов");
       }
       console.assert(stages.join() === "0,3,3", "Трещины должны нарастать и сохраняться");
-      for (let tier = 1; tier <= 4; tier++) {
+      for (let tier = 1; tier <= geologyTiers; tier++) {
         const state = newSaveState();
         state.skills.guide = tier >= 2 ? 1 : 0;
         state.skills.sift = state.skills.expertise = tier >= 3 ? 1 : 0;
         state.skills.vein = tier === 4 ? 1 : 0;
+        const current = recomputeStats(state);
         [0.5, 0.94, 0.994, 0.9995].forEach((roll, index) => {
-          const values = [roll, 0, 0.5, 0.4];
-          const stone = generateStone(recomputeStats(state), () => values.shift());
-          console.assert(validStone(stone) && mineralsById[stone.type].rarity === rarityOrder[Math.min(index + 1, tier) - 1], "Закрытый тир не должен выпадать");
+          const pool = mineralsByTier[Math.min(index + 1, tier) - 1];
+          pool.forEach((mineral, i) => {
+            const values = [roll, (i + 0.5) / pool.length, 0.5, 0.4];
+            const stone = generateStone(current, () => values.shift());
+            console.assert(validStone(stone) && stone.type === mineral.id, "Все камни открытого тира выпадают, закрытый тир не выпадает");
+          });
         });
       }
       CONFIG.minerals.forEach(mineral => {
@@ -249,11 +259,11 @@
       const legacyTools = validateSave({ ...previous, depth: 1, rock: { hp: 6, seed: 123 }, skills: { steel: 1, hammer: 2 } });
       console.assert(legacyTools?.coins === 27 + Math.round(30 * 250 * (1 + 0.25 + 0.4)), "Старый инвентарь продаётся один раз по прежней цене, бонусы стали и молота складываются");
       const emptyAchievements = newSaveState();
-      console.assert(CONFIG.achievements.length === 32 && Object.keys(achievementsById).length === 32 && CONFIG.achievementCategories.length === 6
-        && CONFIG.achievementCategories.map(category => achievementsByCategory[category.id].length).join() === "4,11,4,4,4,5"
-        && CONFIG.achievements.filter(achievement => achievement.hidden).length === 7
+      console.assert(Object.keys(achievementsById).length === CONFIG.achievements.length && CONFIG.achievementCategories.length === 6
+        && CONFIG.achievementCategories.map(category => achievementsByCategory[category.id].length).join() === "4,14,4,4,4,5"
+        && CONFIG.achievements.filter(achievement => achievement.hidden).length === 9
         && CONFIG.achievements.every(achievement => !achievement.check(emptyAchievements.stats, 0) && achievement.progress(emptyAchievements.stats, 0)[1] > 0
-          && Number.isSafeInteger(achievement.reward) && achievement.reward > 0), "Нужны 32 уникальных достижения в шести категориях, семь из них скрытые");
+          && Number.isSafeInteger(achievement.reward) && achievement.reward > 0), "Нужны уникальные достижения в шести категориях, девять из них скрытые");
       recordBreak(emptyAchievements);
       const firstReward = awardAchievements(emptyAchievements);
       console.assert(firstReward.unlocked.length === 1 && firstReward.unlocked[0].id === "first-break" && emptyAchievements.coins === 50
@@ -273,6 +283,11 @@
       console.assert(!achievementsById["weight-5000"].check({ ...foundStats.stats, bestWeight: 3999.9 })
         && achievementsById["weight-5000"].check({ ...foundStats.stats, bestWeight: 4000 })
         && !achievementsById["first-legendary"].check(foundStats.stats) && achievementsById["first-legendary"].check({ ...foundStats.stats, byRarity: { ...foundStats.stats.byRarity, legendary: 1 } }), "Скрытые находки используют точные пороги веса и редкости");
+      const gems = achievementsById.gemstones, gemFinds = { foundTypes: new Set(["amethyst", "smoky-quartz", "azurite", "malachite", "fluorite"]) };
+      console.assert(!gems.check(gemFinds) && gems.progress(gemFinds).join() === "4,5", "Старые минералы не идут в зачёт «Самоцветов»");
+      gemFinds.foundTypes.add("moonstone");
+      console.assert(gems.check(gemFinds) && achievementsById["find-moonstone"].check(gemFinds)
+        && !achievementsById["find-black-opal"].check(gemFinds), "Пятый новый минерал закрывает «Самоцветы», скрытые награды проверяют конкретные находки");
       console.assert(descent.stats.breaks === descent.totalBreaks && descent.stats.maxDepth === 4 && restorer.stats.museumCount === 3
         && restorer.stats.coinsEarned === rawRefund.refund + cutRefund.refund, "Счётчики расколов, достигнутой глубины, сдач и выплат обновляются в существующих событиях");
       const categoryRewards = newSaveState(); categoryRewards.stats.breaks = categoryRewards.runBreaks = categoryRewards.totalBreaks = categoryRewards.zaboiBreaks.soft = 1000;
@@ -290,9 +305,9 @@
       const allAchievements = newSaveState(); allAchievements.prestigeCount = 5; allAchievements.runBreaks = 1;
       Object.assign(allAchievements.stats, { breaks: 10000, coinsEarned: 1000000, cuts: 100, perfectCuts: 100, maxDepth: 15, shelfFirst: true, museumCount: CONFIG.minerals.length, bestWeight: 4000,
         artifactsFound: 10, artifactCount: 6, maxArtifactLevel: 5 });
-      allAchievements.stats.byRarity = { common: 3, rare: 4, epic: 5, legendary: 2, mythic: 1 }; allAchievements.stats.foundTypes = new Set(CONFIG.minerals.map(mineral => mineral.id));
+      allAchievements.stats.byRarity = Object.fromEntries(mineralsByTier.map((pool, i) => [rarityOrder[i], pool.length])); allAchievements.stats.foundTypes = new Set(CONFIG.minerals.map(mineral => mineral.id));
       const closedAll = awardAchievements(allAchievements), rewardTotal = CONFIG.achievements.reduce((sum, achievement) => sum + achievement.reward, 0);
-      console.assert(closedAll.unlocked.length === 32 && closedAll.categories.length === 6 && allAchievements.coins === rewardTotal && allAchievements.stats.coinsEarned === 1000000 + rewardTotal
+      console.assert(closedAll.unlocked.length === CONFIG.achievements.length && closedAll.categories.length === 6 && allAchievements.coins === rewardTotal && allAchievements.stats.coinsEarned === 1000000 + rewardTotal
         && recomputeStats(allAchievements).achievementBonus === 0.1 && recomputeStats(allAchievements).saleMultiplier === 1.1, "Все награды выдаются автоматически, шесть категорий суммируются с ограничением +10%");
       console.assert(stonePrice(polished, 99, 0.02) === Math.round(3968 * 1.02)
         && stonePrice({ ...polished, cut: { ...polished.cut, baseAchievementBonus: 0.02 } }, 99, 0.02) === 3968

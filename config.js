@@ -93,19 +93,29 @@
       },
       minerals: [
         { id: "limonite", name: "Лимонит", kind: "ore", color: "#8a5a2b", inclusion: "#e7aa54", rarity: "common", tier: 1, minW: 60, maxW: 80, pricePerGram: 0.24 },
-        { id: "quartz", name: "Кварц", kind: "cluster", color: "#d9e6ee", rarity: "common", tier: 1, minW: 30, maxW: 38, pricePerGram: 0.5 },
         { id: "pyrite", name: "Пирит", kind: "ore", color: "#d4b23a", inclusion: "#ffdf77", rarity: "common", tier: 1, minW: 50, maxW: 65, pricePerGram: 0.32 },
+        { id: "smoky-quartz", name: "Дымчатый кварц", kind: "cluster", shape: "quartz", color: "#8d7b6a", highlight: "#c9b8a6", rarity: "common", tier: 1, minW: 25, maxW: 90, pricePerGram: 0.45 },
+        { id: "quartz", name: "Кварц", kind: "cluster", color: "#d9e6ee", rarity: "common", tier: 1, minW: 30, maxW: 38, pricePerGram: 0.5 },
+        { id: "malachite", name: "Малахит", kind: "cluster", shape: "star-iron", color: "#1f9e63", inclusion: "#7ef0b0", rarity: "rare", tier: 2, minW: 10, maxW: 60, pricePerGram: 6 },
         { id: "amethyst", name: "Аметист", kind: "crystal", color: "#8b4fd6", rarity: "rare", tier: 2, minW: 8, maxW: 25, pricePerGram: 9 },
+        { id: "azurite", name: "Азурит", kind: "cluster", shape: "quartz", color: "#1b6fd6", inclusion: "#59d3ff", rarity: "rare", tier: 2, minW: 5, maxW: 45, pricePerGram: 10 },
+        { id: "fluorite", name: "Флюорит", kind: "crystal", shape: "pyrite", color: "#7b4fd6", secondary: "#3fd6c8", rarity: "rare", tier: 2, minW: 4, maxW: 30, pricePerGram: 12 },
         { id: "emerald", name: "Изумруд", kind: "crystal", color: "#1fbf75", rarity: "rare", tier: 2, minW: 2.4, maxW: 8, pricePerGram: 29 },
-        { id: "ruby", name: "Рубин", kind: "crystal", color: "#e03a4e", rarity: "rare", tier: 2, minW: 0.4, maxW: 2.8, pricePerGram: 110 },
-        { id: "diamond", name: "Алмаз", kind: "crystal", color: "#bfe9ff", rarity: "epic", tier: 3, minW: 0.4, maxW: 1.8, pricePerGram: 600 },
-        { id: "cryolite", name: "Криолит", kind: "crystal", color: "#7fe8ff", rarity: "epic", tier: 3, minW: 14, maxW: 40, pricePerGram: 22 },
-        { id: "meteorite", name: "Метеоритное железо", kind: "ore", color: "#7a8290", inclusion: "#b8d1ed", rarity: "epic", tier: 3, minW: 180, maxW: 360, pricePerGram: 2 },
-        { id: "obsidian", name: "Драконий обсидиан", kind: "shard", color: "#1a1224", rarity: "legendary", tier: 4, minW: 26, maxW: 65, pricePerGram: 125 },
+        { id: "kyanite", name: "Кианит", kind: "shard", shape: "obsidian", color: "#2f5bd0", highlight: "#9fd0ff", rarity: "rare", tier: 2, minW: 2, maxW: 15, pricePerGram: 34 },
         { id: "topaz", name: "Топаз", kind: "crystal", color: "#e78a23", rarity: "rare", tier: 2, minW: 0.5, maxW: 30, pricePerGram: 90 },
+        { id: "ruby", name: "Рубин", kind: "crystal", color: "#e03a4e", rarity: "rare", tier: 2, minW: 0.4, maxW: 2.8, pricePerGram: 110 },
+        { id: "meteorite", name: "Метеоритное железо", kind: "ore", color: "#7a8290", inclusion: "#b8d1ed", rarity: "epic", tier: 3, minW: 180, maxW: 360, pricePerGram: 2 },
+        { id: "rhodochrosite", name: "Родохрозит", kind: "cluster", shape: "quartz", color: "#e0566f", inclusion: "#ffc2cd", rarity: "epic", tier: 3, minW: 25, maxW: 120, pricePerGram: 16 },
+        { id: "cryolite", name: "Криолит", kind: "crystal", color: "#7fe8ff", rarity: "epic", tier: 3, minW: 14, maxW: 40, pricePerGram: 22 },
+        { id: "morganite", name: "Морганит", kind: "crystal", shape: "diamond", color: "#f0a0b8", highlight: "#ffe1ea", rarity: "epic", tier: 3, minW: 0.3, maxW: 5, pricePerGram: 320 },
         { id: "sapphire", name: "Сапфир", kind: "crystal", color: "#1b40b9", highlight: "#f2f8ff", rarity: "epic", tier: 3, minW: 0.2, maxW: 12, pricePerGram: 400 },
+        { id: "watermelon-tourmaline", name: "Арбузный турмалин", kind: "crystal", shape: "emerald", color: "#2fbf6a", secondary: "#ff5f8a", rarity: "epic", tier: 3, minW: 0.4, maxW: 6, pricePerGram: 420 },
+        { id: "diamond", name: "Алмаз", kind: "crystal", color: "#bfe9ff", rarity: "epic", tier: 3, minW: 0.4, maxW: 1.8, pricePerGram: 600 },
         { id: "alexandrite", name: "Александрит", kind: "crystal", color: "#27c38d", secondary: "#8541db", rarity: "epic", tier: 3, minW: 0.1, maxW: 6, pricePerGram: 1300 },
+        { id: "obsidian", name: "Драконий обсидиан", kind: "shard", color: "#1a1224", rarity: "legendary", tier: 4, minW: 26, maxW: 65, pricePerGram: 125 },
         { id: "star-iron", name: "Звёздное железо", kind: "ore", color: "#282e3c", inclusion: "#e3ebf6", rarity: "legendary", tier: 4, minW: 20, maxW: 2000, pricePerGram: 300 },
+        { id: "moonstone", name: "Лунный камень", kind: "crystal", shape: "sapphire", color: "#cfe0ff", highlight: "#ffffff", secondary: "#7fa8ff", rarity: "legendary", tier: 4, minW: 0.3, maxW: 4, pricePerGram: 1500 },
+        { id: "black-opal", name: "Чёрный опал", kind: "shard", shape: "obsidian", color: "#101018", highlight: "#7df0ff", secondary: "#ff6bd6", rarity: "legendary", tier: 4, minW: 0.2, maxW: 2.5, pricePerGram: 2200 },
         { id: "void-crystal", name: "Пустотный кристалл", kind: "shard", shape: "obsidian", color: "#0d0817", rarity: "mythic", tier: 5, minW: 0.05, maxW: 2, pricePerGram: 20000 }
       ],
       artifacts: [
@@ -148,6 +158,9 @@
         { id: "find-topaz", category: "finds", name: "Топаз", description: "Найти топаз.", check: s => s.foundTypes.has("topaz"), hidden: false, reward: 1200, progress: s => [Number(s.foundTypes.has("topaz")), 1] },
         { id: "find-sapphire", category: "finds", name: "Сапфир", description: "Найти сапфир.", check: s => s.foundTypes.has("sapphire"), hidden: false, reward: 1200, progress: s => [Number(s.foundTypes.has("sapphire")), 1] },
         { id: "find-star-iron", category: "finds", name: "Звёздное железо", description: "Найти звёздное железо.", check: s => s.foundTypes.has("star-iron"), hidden: false, reward: 1200, progress: s => [Number(s.foundTypes.has("star-iron")), 1] },
+        { id: "find-moonstone", category: "finds", name: "Лунный свет", description: "Найти лунный камень.", check: s => s.foundTypes.has("moonstone"), hidden: true, reward: 4000, progress: s => [Number(s.foundTypes.has("moonstone")), 1] },
+        { id: "find-black-opal", category: "finds", name: "Чёрная радуга", description: "Найти чёрный опал.", check: s => s.foundTypes.has("black-opal"), hidden: true, reward: 5000, progress: s => [Number(s.foundTypes.has("black-opal")), 1] },
+        { id: "gemstones", category: "finds", name: "Самоцветы", description: "Найти любые 5 из 10 новых минералов.", check: s => newMineralFindCount(s) >= 5, hidden: false, reward: 2500, progress: s => [newMineralFindCount(s), 5] },
         { id: "find-void", category: "finds", name: "Из пустоты", description: "Найти пустотный кристалл.", check: s => s.foundTypes.has("void-crystal"), hidden: true, reward: 15000, progress: s => [Number(s.foundTypes.has("void-crystal")), 1] },
         { id: "artifact-first", category: "finds", name: "Амулет", description: "Найти первый артефакт.", check: s => s.artifactsFound >= 1, hidden: false, reward: 800, progress: s => [s.artifactsFound, 1] },
         { id: "artifacts-all", category: "finds", name: "Коллекционер реликвий", description: "Собрать все 6 артефактов.", check: s => s.artifactCount >= 6, hidden: true, reward: 5000, progress: s => [s.artifactCount, 6] },
@@ -185,10 +198,10 @@
         heft: { branch: "tool", order: 3, name: "Крупный обух", icon: "⋈", description: "+5,2 п. п. к шансу выбить второй камень за уровень.", max: 6, base: 8200, growth: 2.05, requires: "steel", effects: { double: 0.052 } },
         hammer: { branch: "tool", order: 4, fork: -1, name: "Молот", icon: "⚒", description: "+2 урона по породе и +16% к цене камней за уровень.", max: 2, base: 43680, growth: 2.25, requires: "heft", effects: { damage: 2, sale: 0.16 } },
         precision: { branch: "tool", order: 4, fork: 1, name: "Точность", icon: "⊕", description: "+8 п. п. к шансу выпадения камня с +25% веса за уровень.", max: 2, base: 50320, growth: 2.25, requires: "heft", effects: { heavy: 0.08 } },
-        guide: { branch: "geology", order: 1, name: "Справочник минералов", icon: "▤", description: "Открывает редкие минералы: аметист, изумруд, рубин и топаз.", max: 1, base: 456, growth: 1.25, effects: { tier: 2 } },
+        guide: { branch: "geology", order: 1, name: "Справочник минералов", icon: "▤", description: "Открывает редкие минералы: аметист, изумруд, рубин, топаз, азурит, малахит, флюорит и кианит.", max: 1, base: 456, growth: 1.25, effects: { tier: 2 } },
         sift: { branch: "geology", order: 2, name: "Шлиховой анализ", icon: "≋", description: "За уровень: редкий +0,72 п. п., эпик +0,192 п. п., легендарный +0,048 п. п. вместо обычных.", max: 7, base: 1120, growth: 2.25, requires: "guide", effects: { luck: 0.0096 } },
-        expertise: { branch: "geology", order: 3, name: "Глубинная экспертиза", icon: "♢", description: "Открывает эпические минералы, в том числе сапфир и александрит.", max: 1, base: 7500, growth: 1.25, requires: "sift", effects: { tier: 3 } },
-        vein: { branch: "geology", order: 4, name: "Легендарная жила", icon: "✧", description: "Открывает драконий обсидиан и звёздное железо. Гарантирует как минимум эпик каждые 120 расколов.", max: 1, base: 29120, growth: 1.25, requires: "expertise", effects: { tier: 4, epicEvery: 120 } },
+        expertise: { branch: "geology", order: 3, name: "Глубинная экспертиза", icon: "♢", description: "Открывает эпические минералы: алмаз, криолит, метеорит, сапфир, александрит, арбузный турмалин, родохрозит и морганит.", max: 1, base: 7500, growth: 1.25, requires: "sift", effects: { tier: 3 } },
+        vein: { branch: "geology", order: 4, name: "Легендарная жила", icon: "✧", description: "Открывает драконий обсидиан, звёздное железо, лунный камень и чёрный опал. Гарантирует как минимум эпик каждые 120 расколов.", max: 1, base: 29120, growth: 1.25, requires: "expertise", effects: { tier: 4, epicEvery: 120 } },
         descent1: { branch: "depth", order: 1, name: "Спуск I", icon: "↓", description: "Глубины 4–6, камни +20% к цене.", max: 1, base: 3300, growth: 1.25, effects: { depth: 6, depthSale: 0.2 } },
         descent2: { branch: "depth", order: 2, name: "Спуск II", icon: "⇓", description: "Глубины 7–10, камни +48% к цене.", max: 1, base: 5920, growth: 1.25, requires: "descent1", effects: { depth: 10, depthSale: 0.48 } },
         descent3: { branch: "depth", order: 3, name: "Спуск III", icon: "↡", description: "Глубины 11–14, камни +96% к цене.", max: 1, base: 7920, growth: 1.25, requires: "descent2", effects: { depth: 14, depthSale: 0.96 } },
@@ -319,6 +332,11 @@
     const priceFormatter = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 });
     const weightFormatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1, useGrouping: false });
     const effectFormatter = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2, useGrouping: false });
+
+    function newMineralFindCount(s) {
+      return ["smoky-quartz", "azurite", "malachite", "fluorite", "kyanite", "watermelon-tourmaline", "rhodochrosite", "morganite", "moonstone", "black-opal"]
+        .filter(id => s.foundTypes.has(id)).length;
+    }
 
     function skillPredecessor(config, skills = CONFIG.skills) {
       const parent = Object.hasOwn(skills, config.requires) ? skills[config.requires] : null;
