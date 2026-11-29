@@ -56,6 +56,11 @@
       <span role="status">Доступно обновление</span>
       <button class="panel-link" type="button">ОБНОВИТЬ</button>
     </div>
+    <div id="cloud-banner" hidden>
+      <span role="status">Облачное сохранение новее</span>
+      <button class="panel-link" type="button">ЗАГРУЗИТЬ</button>
+      <button class="panel-link" type="button">ОСТАВИТЬ МОЁ</button>
+    </div>
     <div class="dock">
       <button id="open-tree" type="button" aria-haspopup="dialog" aria-controls="tree-overlay">ДРЕВО<span id="tree-dot" class="tree-dot" aria-hidden="true" hidden></span></button>
       <button id="open-museum" type="button" aria-haspopup="dialog" aria-controls="museum-overlay"><span aria-hidden="true">▥</span> МУЗЕЙ</button>
@@ -93,6 +98,9 @@
             <dt>Сборка</dt><dd id="debug-build"></dd>
             <dt>Режим</dt><dd id="debug-mode"></dd>
             <dt>Последний автосейв</dt><dd id="debug-save-time">—</dd>
+            <dt>Платформа</dt><dd id="debug-platform"></dd>
+            <dt>Игрок</dt><dd id="debug-player"></dd>
+            <dt>Облако</dt><dd id="debug-cloud"></dd>
           </dl>
           <p id="debug-tree-check" class="debug-note"></p>
           <div class="debug-actions">
@@ -151,7 +159,7 @@
   <div id="artifacts-overlay" class="overlay museum-overlay" aria-hidden="true" inert hidden>
     <section class="museum-panel artifacts-panel" role="dialog" aria-modal="true" aria-labelledby="artifacts-title">
       <header class="museum-head">
-        <div><h2 id="artifacts-title">АРТЕФАКТЫ 0 / 6</h2><p>Редкие реликвии · эффекты действуют всегда</p></div>
+        <div><div class="artifacts-heading"><h2 id="artifacts-title">АРТЕФАКТЫ 0 / 6</h2><span id="artifact-dust-count" class="artifact-dust">✦ 0 пыли</span></div><p>Редкие реликвии · эффекты действуют всегда</p></div>
         <button id="close-artifacts" class="icon-button" type="button" aria-label="Закрыть артефакты">×</button>
       </header>
       <div id="artifacts-grid" class="artifacts-grid"></div>
@@ -337,6 +345,7 @@
   <p id="announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
   <noscript>Для игры включи JavaScript. Интернет и установка не нужны.</noscript>
   <script src="./bootstrap.js"></script>
+  <script src="./platform.js"></script>
   <script src="./storage.js"></script>
   <script src="./audio.js"></script>
   <script src="./config.js"></script>

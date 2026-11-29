@@ -10,9 +10,9 @@
         skills: Object.fromEntries(Object.keys(CONFIG.skills).map(id => [id, 0])),
         zaboi: "soft", zaboiBreaks: Object.fromEntries(zaboiIds.map(id => [id, 0])),
         depth: 1, depthBreaks: 0, totalBreaks: 0, epicBreaks: 0, veinBreaks: 0,
-        rock: freshRock(CONFIG.zaboi.soft.hits, random), showcase: [], autoSell: false, autoSellFilter: validateAutoSellFilter(), best: null, finds: null, cuts: 0, perfectCuts: 0,
+        rock: freshRock(rockHitsFor("soft", 0, 1), random), showcase: [], autoSell: false, autoSellFilter: validateAutoSellFilter(), best: null, finds: null, cuts: 0, perfectCuts: 0,
         museum: [], museumRecords: {}, museumMilestones: [], museumCarry: null,
-        artifacts: {}, pendingArtifact: null, unseenArtifacts: false,
+        artifacts: {}, pendingArtifact: null, unseenArtifacts: false, artifactDust: 0, dustBreaks: 0,
         stats: newLifetimeStats(), achievements: new Set(), unseenAchievements: false, audio: { ...CONFIG.audio.defaults }
       };
     }
@@ -25,12 +25,12 @@
       return typeof id === "string" && Object.hasOwn(CONFIG.zaboi, id) && (!CONFIG.zaboi[id].skill || skills[CONFIG.zaboi[id].skill] > 0);
     }
 
-    function rockHitsFor(id, reduction) {
-      return Math.max(2, CONFIG.zaboi[id].hits - reduction);
+    function rockHitsFor(id, reduction, depth) {
+      return Math.max(2, CONFIG.zaboi[id].hits + Math.min(8, Math.floor((depth - 1) / 3)) - reduction);
     }
 
     function breaksForDepth(depth) {
-      return depth < CONFIG.mythicMinDepth ? CONFIG.breaksPerDepth : CONFIG.deepBreaksPerDepth;
+      return depth < CONFIG.veinMinDepth ? CONFIG.breaksPerDepth : CONFIG.deepBreaksPerDepth;
     }
 
     function veinInterval(depth) {
@@ -51,7 +51,11 @@
       return rock.hp === 0;
     }
 
-    function strikeRock(state = saveState, currentStats = recomputeStats(state)) {
+    function drillDamage(damage) {
+      return Math.max(1, Math.floor(damage / 3));
+    }
+
+    function strikeRock(state = saveState, currentStats = recomputeStats(state), source = "tap") {
       if (state.rock.hp === 0) return { broken: false, echo: false };
       let echo = false;
       if (currentStats.echoEvery) {
@@ -59,18 +63,19 @@
         echo = state.stats.echoHits >= currentStats.echoEvery;
         if (echo) state.stats.echoHits = 0;
       }
-      return { broken: applyRockDamage(state.rock, currentStats.damage * (echo ? 2 : 1), currentStats.maxHits), echo };
+      const damage = source === "drill" ? drillDamage(currentStats.damage) : currentStats.damage;
+      return { broken: applyRockDamage(state.rock, damage * (echo ? 2 : 1), currentStats.maxHits), echo };
     }
 
     function drillHitsPerBreak(current, echoHits) {
-      if (!current.echoEvery) return Math.ceil(current.maxHits / current.damage);
+      if (!current.echoEvery) return Math.ceil(current.maxHits / drillDamage(current.damage));
       // Среднее по циклу Эха с учётом лишнего урона на добивающем ударе.
       const sample = { rock: null, stats: { echoHits } }, seen = new Map();
       let hits = 0, breaks = 0;
       for (; !seen.has(sample.stats.echoHits); breaks++) {
         seen.set(sample.stats.echoHits, { hits, breaks });
         sample.rock = { hp: current.maxHits, crackStage: 0 };
-        do { hits++; } while (!strikeRock(sample, current).broken);
+        do { hits++; } while (!strikeRock(sample, current, "drill").broken);
       }
       const start = seen.get(sample.stats.echoHits);
       return (hits - start.hits) / (breaks - start.breaks);
@@ -92,8 +97,28 @@
       return { elapsed, breaks, stones, coins: coinIncome(stones * price, current.incomeMultiplier), capped: elapsed >= limit };
     }
 
+    function recordDustBreaks(state, breaks = 1) {
+      const { minDepth, breaksPerDust } = CONFIG.artifactDust;
+      if (state.depth < minDepth) return false;
+      state.dustBreaks += breaks;
+      if (state.dustBreaks < breaksPerDust) return false;
+      const before = state.artifactDust;
+      state.artifactDust = Math.min(Number.MAX_SAFE_INTEGER, before + Math.floor(state.dustBreaks / breaksPerDust));
+      state.dustBreaks %= breaksPerDust;
+      return state.artifactDust > before;
+    }
+
+    let lastDustSound = -Infinity;
+    function notifyArtifactDust() {
+      updateArtifactDustDisplay();
+      const now = performance.now();
+      if (now - lastDustSound < 2000) return;
+      lastDustSound = now;
+      MineAudio.play("ui");
+    }
+
     function recordBreak(state = saveState, currentStats = recomputeStats(state)) {
-      const result = { descended: false, epic: false, vein: false, starter: state.runBreaks < CONFIG.starterBreaks };
+      const result = { descended: false, epic: false, vein: false, starter: state.runBreaks < CONFIG.starterBreaks, dustEarned: recordDustBreaks(state) };
       if (state.totalBreaks < Number.MAX_SAFE_INTEGER) { state.totalBreaks++; state.zaboiBreaks[currentStats.zaboi]++; }
       state.runBreaks = Math.min(Number.MAX_SAFE_INTEGER, state.runBreaks + 1);
       if (state.pendingAchievementCoins) {
@@ -137,14 +162,15 @@
       return mineral.minW + (mineral.maxW - mineral.minW) * (floor + (1 - floor) * Math.pow(roll, CONFIG.weightExponent));
     }
 
-    function dropPool(rolledTier, unlockedTier, minimumTier = 0) {
-      const tier = rolledTier > geologyTiers ? rolledTier : Math.min(Math.max(minimumTier, rolledTier), unlockedTier);
+    function dropPool(rolledTier, { unlockedTier, depthTier }, minimumTier = 0) {
+      const cappedTier = Math.min(rolledTier, depthTier);
+      const tier = cappedTier > geologyTiers ? cappedTier : Math.min(Math.max(minimumTier, cappedTier), unlockedTier, depthTier);
       return mineralsByTier[tier - 1];
     }
 
     function generateStone(currentStats = stats, random = Math.random, minimumTier = 0, starter = false) {
       const rolledTier = rarityOrder.indexOf(rollRarity(currentStats.chances, random())) + 1;
-      const pool = dropPool(rolledTier, currentStats.unlockedTier, minimumTier);
+      const pool = dropPool(rolledTier, currentStats, minimumTier);
       const mineral = pool[Math.floor(random() * pool.length)];
       const stone = { type: mineral.id, weight: weightAt(mineral, random(), starter), seed: Math.floor(random() * 4294967296) >>> 0, zaboi: currentStats.zaboi };
       if (currentStats.heavyChance > 0 && random() < currentStats.heavyChance) stone.weight *= CONFIG.heavyMultiplier;
@@ -161,7 +187,7 @@
       return (1 + current.luckySaleChance) * rarityOrder.reduce((expected, rarity, index) => {
         const chance = current.chances[rarity];
         if (!chance) return expected;
-        const pool = dropPool(index + 1, current.unlockedTier);
+        const pool = dropPool(index + 1, current);
         const sum = pool.reduce((value, mineral) => {
           const weight = mineral.minW + (mineral.maxW - mineral.minW) / (1 + CONFIG.weightExponent);
           return value + Math.max(1, rawStoneValue(mineral, weight * weightMultiplier, current.zaboi, current.saleMultiplier));
@@ -170,10 +196,10 @@
       }, 0);
     }
 
-    function stonePrice(stone, multiplier = stats.saleMultiplier, achievementBonus = stats.achievementBonus) {
+    function stonePrice(stone, multiplier = stats.saleMultiplier, achievementBonus = stats.achievementBonus, mineral = mineralsById[stone.type]) {
       // Меняется только бонус достижений; прежние бонусы огранённой базы остаются зафиксированными.
       if (stone.cut?.phase === "result") return Math.max(1, Math.round(stone.cut.basePrice * stone.cut.multiplier * (1 + achievementBonus) / (1 + (stone.cut.baseAchievementBonus || 0))));
-      return Math.max(1, Math.round(rawStoneValue(mineralsById[stone.type], stone.weight, stone.zaboi ?? "soft", multiplier)));
+      return Math.max(1, Math.round(rawStoneValue(mineral, stone.weight, stone.zaboi ?? "soft", multiplier)));
     }
 
     function stoneIncome(stone, current = stats) {
@@ -241,20 +267,25 @@
       if (typeof cut.quality !== "string" || !Object.hasOwn(CONFIG.cutting.results, cut.quality) || !Number.isFinite(cut.position) || cut.position < 0 || cut.position > 1 || !Number.isFinite(cut.multiplier)) return false;
       const result = CONFIG.cutting.results[cut.quality];
       const matches = value => {
-        for (let level = 0; level <= tasteLevel; level++) if (Math.abs(value * (1 + CONFIG.workshop.jewelerTaste.value(level)) - cut.multiplier) < 1e-10) return true;
+        for (let level = 0; level <= tasteLevel; level++) {
+          if (Math.abs(value * (1 + CONFIG.workshop.jewelerTaste.value(level)) - cut.multiplier) < 1e-10) return true;
+          // Уже завершённая огранка сохраняет прежние +10% за уровень.
+          if (level <= 5 && Math.abs(value * (1 + 0.1 * level) - cut.multiplier) < 1e-10) return true;
+        }
         return false;
       };
       if (cut.quality === "chip") return matches(result.multiplier) || matches(CONFIG.cutting.schemeChipMultiplier);
       const scheme = CONFIG.skills.diamondScheme, bonus = scheme.effects[cut.quality === "perfect" ? "cutPerfect" : "cutGood"] || 0;
-      const oldBonus = CONFIG.legacyBalance.cutBonuses[cut.quality] || 0;
+      const bonuses = [bonus, ...(CONFIG.legacyBalance.cutBonuses[cut.quality] ?? [])];
       const seal = artifactsById["jeweler-seal"], artifactLevels = cut.quality === "perfect" ? seal.max : 0;
       return Array.from({ length: artifactLevels + 1 }, (_, artifactLevel) => result.multiplier * (1 + (artifactLevel ? seal.value(artifactLevel) : 0)))
-        .some(base => Array.from({ length: scheme.max + 1 }, (_, level) => level).some(level => matches(base + bonus * level) || matches(base + oldBonus * level)));
+        .some(base => Array.from({ length: scheme.max + 1 }, (_, level) => level).some(level => bonuses.some(value => matches(base + value * level))));
     }
 
     function maxStoneWeight(mineral, zaboi = "crystal") {
       const pocket = artifactsById["heavy-pocket"];
-      return mineral.maxW * CONFIG.heavyMultiplier * (CONFIG.zaboi[zaboi].weight * (1 + pocket.value(pocket.max)));
+      const maxWeight = Math.max(mineral.maxW, CONFIG.legacyBalance.maxWeights[mineral.id] ?? 0);
+      return maxWeight * CONFIG.heavyMultiplier * (CONFIG.zaboi[zaboi].weight * (1 + pocket.value(pocket.max)));
     }
 
     function validStone(stone, tasteLevel) {
@@ -314,6 +345,7 @@
       saveState.offlineMs = 0;
       creditCoins(reward.coins);
       saveState.stats.breaks = Math.min(Number.MAX_SAFE_INTEGER, saveState.stats.breaks + reward.breaks);
+      if (recordDustBreaks(saveState, reward.breaks)) notifyArtifactDust();
       closeScreen(ui.offlineOverlay);
       const achievements = checkAchievements();
       debugSession.income += saveState.stats.coinsEarned - incomeBefore;
@@ -507,7 +539,7 @@
       const local = { x: (hit.x - cx - pose.x) / pose.scale, y: (hit.y - cy - pose.y) / pose.scale };
       if (!isInside(local, boulder.points)) return false;
       const progress = 1 - saveState.rock.hp / stats.maxHits, previousCrack = saveState.rock.crackStage;
-      const { broken, echo } = strikeRock(saveState, stats);
+      const { broken, echo } = strikeRock(saveState, stats, source);
       // Добивающий удар уже входит в звук раскола.
       if (broken) MineAudio.play("break");
       else {
@@ -534,6 +566,7 @@
         dustClouds.push({ x: cx, y: cy + boulder.size * 0.25, age: 0 });
         const previousDepth = saveState.depth;
         const result = recordBreak(saveState, stats);
+        if (result.dustEarned) notifyArtifactDust();
         checkAchievements();
         if (result.achievementCoins) animateCoins();
         if (result.descended) {

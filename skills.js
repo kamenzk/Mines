@@ -38,21 +38,23 @@
         const current = count === museumCount ? collectionBonus : exhibitBonus(collection.slice(0, count), museumPerType, museumBoost);
         collectionBonus += Math.max(0, bonus - current);
       }
+      collectionBonus = Math.min(CONFIG.museumCollectionCap, collectionBonus);
       const milestones = CONFIG.museumMilestones.filter(milestone => museumCount >= milestone.count);
       const collectionMultiplier = milestones.reduce((multiplier, milestone) => multiplier * (milestone.multiplier || 1), 1);
       const museumBonus = (1 + collectionBonus) * collectionMultiplier - 1;
       const achievementBonus = Math.min(CONFIG.maxAchievementBonus, completedAchievementCategories(state).length * CONFIG.categorySaleBonus);
-      const depthMultiplier = 1 + CONFIG.depthPriceStep * (state.depth - 1);
+      const depthPart = 1 + effects.depthSale + CONFIG.depthPriceStep * (state.depth - 1);
       return {
-        damage: 1 + effects.damage, depthBonus: effects.depthSale, depthMultiplier, showcaseBonus, achievementBonus,
+        damage: 1 + effects.damage, depthBonus: effects.depthSale, depthPart, showcaseBonus, achievementBonus,
         permanent, incomeMultiplier: 1 + permanent.heritage,
-        saleMultiplier: (1 + effects.sale) * (1 + effects.depthSale) * depthMultiplier * (1 + showcaseBonus) * (1 + museumBonus) * (1 + achievementBonus),
+        saleMultiplier: (1 + effects.sale) * depthPart * (1 + showcaseBonus) * (1 + museumBonus) * (1 + achievementBonus),
         showcaseSlots: CONFIG.showcaseSlots + effects.showcaseSlots + milestones.reduce((slots, milestone) => slots + (milestone.slots || 0), 0),
         museumCount, museumBonus, collectionBonus, museumUnlocked: effects.museum, museumRefundRate: effects.museumBoost > 0 ? 0 : effects.museumRefund,
         doubleChance: Math.min(1, effects.double), heavyChance: Math.min(1, effects.heavy),
         echoEvery: effects.echoEvery, luckySaleChance: Math.min(1, effects.luckySale), weightMultiplier: face.weight * (1 + effects.weight),
         unlockedTier: effects.tier, maxDepth: Math.max(effects.depth, Math.min(state.depth, permanent.deepDescent)),
-        zaboi, maxHits: rockHitsFor(zaboi, permanent.sharpPick),
+        depthTier: 1 + Object.values(CONFIG.rarityDepth).filter(minDepth => state.depth >= minDepth).length,
+        zaboi, maxHits: rockHitsFor(zaboi, permanent.sharpPick, state.depth),
         drillCount: effects.drill, drillEnabled: effects.drill > 0, drillPeriod: CONFIG.drillPeriod / (1 + effects.drillSpeed),
         offlineLimitHours: CONFIG.offline.limitHours + effects.offlineHours + permanent.nightWatch,
         autoSellUnlocked: effects.autoSell, epicEvery: effects.epicEvery, veinEvery: state.skills.core ? veinInterval(state.depth) : 0,
@@ -68,8 +70,13 @@
       };
     }
 
+    function roundUpPrice(value) {
+      const step = value < 10 ? 1 : 10 ** (Math.floor(Math.log10(value)) - 1);
+      return Math.ceil(value / step) * step;
+    }
+
     function workshopCost(id, level) {
-      return Math.ceil(CONFIG.workshop[id].cost(level));
+      return roundUpPrice(CONFIG.workshop[id].cost(level));
     }
 
     function purchaseWorkshopLevel(id, state = saveState) {
@@ -80,9 +87,9 @@
       return true;
     }
 
-    function skillCostAt(config, level, defaultGrowth) {
+    function skillCostAt(config, level, defaultGrowth, roundPrice = roundUpPrice) {
       const earlyGrowth = config.growth === 1 ? 1 : config.earlyGrowth ?? defaultGrowth;
-      return Math.round(config.base * Math.pow(earlyGrowth, Math.min(level, CONFIG.earlySkillLevels)) * Math.pow(config.growth, Math.max(0, level - CONFIG.earlySkillLevels)));
+      return roundPrice(config.base * Math.pow(earlyGrowth, Math.min(level, CONFIG.earlySkillLevels)) * Math.pow(config.growth, Math.max(0, level - CONFIG.earlySkillLevels)));
     }
 
     function skillCost(id, level = saveState.skills[id]) {
@@ -138,7 +145,7 @@
     }
 
     function toolSaleBonus(current) {
-      return current.saleMultiplier / ((1 + current.depthBonus) * current.depthMultiplier * (1 + current.showcaseBonus) * (1 + current.museumBonus) * (1 + current.achievementBonus)) - 1;
+      return current.saleMultiplier / (current.depthPart * (1 + current.showcaseBonus) * (1 + current.museumBonus) * (1 + current.achievementBonus)) - 1;
     }
 
     function museumSkillBonus(id, level) {
@@ -288,7 +295,7 @@
       if (!pointer || !treeGesture) return;
       const previousPoint = { x: pointer.x, y: pointer.y };
       event.preventDefault(); pointer.x = event.clientX; pointer.y = event.clientY;
-      if (Math.hypot(pointer.x - pointer.startX, pointer.y - pointer.startY) > 8) { pointer.moved = true; lastTreeTap = null; }
+      if (Math.hypot(pointer.x - pointer.startX, pointer.y - pointer.startY) > 10) { pointer.moved = true; lastTreeTap = null; }
       const [a, b] = [...treePointers.values()];
       if (b) {
         const s = Math.max(0.55, Math.min(2.4, treeGesture.view.s * Math.hypot(b.x - a.x, b.y - a.y) / treeGesture.distance));
@@ -395,6 +402,7 @@
 
     function closeSkillSheet(immediate = false, restoreFocus = true) {
       if (ui.skillLayer.hidden && !ui.skillLayer.classList.contains("is-closing")) return;
+      noteOverlayClosed();
       const id = selectedSkill, start = getComputedStyle(ui.skillSheet).transform, shadeOpacity = getComputedStyle(ui.skillShade).opacity;
       selectedSkill = null;
       if (sheetDrag) { const pointerId = sheetDrag.id; sheetDrag = null; if (ui.skillSheet.hasPointerCapture(pointerId)) ui.skillSheet.releasePointerCapture(pointerId); }
@@ -415,6 +423,7 @@
 
     function beginSheetPointer(event) {
       if (event.button !== 0 || sheetDrag || ui.skillLayer.hidden || event.target.closest("button")) return;
+      if (ui.skillSheet.scrollHeight > ui.skillSheet.clientHeight && !event.target.closest(".skill-handle")) return;
       event.preventDefault();
       const startOffset = Math.max(0, new DOMMatrixReadOnly(getComputedStyle(ui.skillSheet).transform).m42);
       cancelVisual(ui.skillSheet); ui.skillSheet.style.transform = `translateY(${startOffset}px)`;

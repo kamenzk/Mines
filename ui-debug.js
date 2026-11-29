@@ -90,6 +90,11 @@
     }
 
     function updateBalanceDebug() {
+      const { available, status } = MinePlatform;
+      ui.debugPlatform.textContent = available ? "Яндекс" : "локально";
+      ui.debugPlayer.textContent = status.authorized ? "авторизован" : "аноним";
+      ui.debugCloud.textContent = !available ? "нет SDK" : status.error ? "ошибка" : status.savedAt
+        ? `сохранено ${new Date(status.savedAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}` : "—";
       const elapsed = debugSession.seconds, goal = nextSkillGoal(), owned = Object.entries(saveState.skills).filter(([, level]) => level > 0);
       const income = saveState.stats.coinsEarned - debugSession.income, rate = elapsed > 0 ? income / elapsed : 0;
       const stones = Object.values(saveState.stats.byRarity).reduce((a, b) => a + b, 0) - debugSession.stones;
@@ -126,8 +131,8 @@
         goal = nextSkillGoal(state); pause = spec.purchaseSeconds; action = "buy";
         return true;
       };
-      const hit = () => {
-        if (!strikeRock(state, current).broken) return;
+      const hit = (source = "tap") => {
+        if (!strikeRock(state, current, source).broken) return;
         const result = recordBreak(state, current);
         if (result.descended) first.depth ??= t;
         awardAchievements(state); current = recomputeStats(state);
@@ -172,8 +177,8 @@
           if (state.rock.hp > 0 && current.drillEnabled) {
             drill += dt;
             if (current.drillCount > 1) drill2 += dt;
-            if (drill >= current.drillPeriod) { drill %= current.drillPeriod; hit(); }
-            if (!action && state.rock.hp > 0 && current.drillCount > 1 && drill2 >= current.drillPeriod) { drill2 %= current.drillPeriod; hit(); }
+            if (drill >= current.drillPeriod) { drill %= current.drillPeriod; hit("drill"); }
+            if (!action && state.rock.hp > 0 && current.drillCount > 1 && drill2 >= current.drillPeriod) { drill2 %= current.drillPeriod; hit("drill"); }
           }
           if (!action && tapping && state.rock.hp > 0) hit();
         }
@@ -239,4 +244,3 @@
       ]);
       ui.debugResult.replaceChildren(summary, purchaseTable, minuteTable, later, milestoneTable);
     }
-

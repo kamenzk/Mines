@@ -52,12 +52,11 @@
     }
 
     function prestigeForecast({ coins, maxDepth }) {
-      const { depth, coins: threshold, depthStep, coinStep } = CONFIG.prestige;
-      let coinTier = Math.floor(Math.sqrt(coins / coinStep));
-      if (coinTier ** 2 * coinStep > coins) coinTier--;
+      const { depth, coins: threshold, depthStep } = CONFIG.prestige;
+      const exponent = 0.3, coinTier = Math.floor((coins / threshold) ** exponent);
       const depthTier = Math.floor(maxDepth / depthStep), reward = Math.max(1, coinTier * 2 + depthTier);
       return { eligible: maxDepth >= depth || coins >= threshold, reward,
-        coins, coinFloor: coinTier ** 2 * coinStep, nextCoins: (coinTier + 1) ** 2 * coinStep, coinReward: (coinTier + 1) * 2 + depthTier,
+        coins, coinFloor: coinTier ** (1 / exponent) * threshold, nextCoins: (coinTier + 1) ** (1 / exponent) * threshold, coinReward: (coinTier + 1) * 2 + depthTier,
         maxDepth, depthFloor: depthTier * depthStep, nextDepth: (depthTier + 1) * depthStep, depthReward: coinTier * 2 + depthTier + 1 };
     }
 
@@ -76,7 +75,7 @@
       next.runStats = { coins: 0, maxDepth: next.depth };
       next.stats = { ...state.stats, maxDepth: Math.max(state.stats.maxDepth, next.depth) };
       next.achievements = new Set(state.achievements);
-      next.rock = { ...reset.rock, hp: start.maxHits };
+      next.rock = { ...reset.rock, hp: rockHitsFor(next.zaboi, start.permanent.sharpPick, next.depth) };
       return next;
     }
 
@@ -90,7 +89,8 @@
     function recordFoundArtifact(id, state = saveState) {
       if (!Object.hasOwn(artifactsById, id)) return null;
       const artifact = artifactsById[id], previousLevel = state.artifacts[id] || 0, level = Math.min(artifact.max, previousLevel + 1);
-      const coins = previousLevel === artifact.max ? coinIncome(CONFIG.artifactDuplicateCoins, recomputeStats(state).incomeMultiplier) : 0;
+      const dust = previousLevel === artifact.max ? 1 : 0;
+      const coins = dust ? coinIncome(CONFIG.artifactDuplicateCoins, recomputeStats(state).incomeMultiplier) : 0;
       state.artifacts[id] = level;
       state.stats.artifactsFound = Math.min(Number.MAX_SAFE_INTEGER, state.stats.artifactsFound + 1);
       state.stats.artifactCount = Object.keys(state.artifacts).length;
@@ -98,7 +98,28 @@
       if (previousLevel < artifact.max) state.unseenArtifacts = true;
       if (id === "echo") state.stats.echoHits = Math.min(state.stats.echoHits, artifact.value(level) - 1);
       if (coins) creditCoins(coins, state);
-      return { previousLevel, level, coins };
+      if (dust) state.artifactDust = Math.min(Number.MAX_SAFE_INTEGER, state.artifactDust + dust);
+      return { previousLevel, level, coins, dust };
+    }
+
+    function upgradeArtifactWithDust(id, state = saveState) {
+      const artifact = Object.hasOwn(artifactsById, id) ? artifactsById[id] : null, level = state.artifacts[id] || 0;
+      const cost = CONFIG.artifactDust.costs[level], live = state === saveState;
+      if (!artifact || level < 1 || level >= artifact.max || cost === undefined || state.artifactDust < cost) {
+        if (live) MineAudio.play("deny");
+        return false;
+      }
+      state.artifactDust -= cost;
+      state.artifacts[id] = level + 1;
+      state.stats.maxArtifactLevel = Math.max(state.stats.maxArtifactLevel, level + 1);
+      if (id === "echo") state.stats.echoHits = Math.min(state.stats.echoHits, artifact.value(level + 1) - 1);
+      if (live) {
+        const previousPeriod = stats.drillPeriod;
+        stats = recomputeStats(); drillElapsed *= stats.drillPeriod / previousPeriod; drillElapsed2 *= stats.drillPeriod / previousPeriod;
+        MineAudio.play("buy");
+        checkAchievements(); updateControls(); updateBestDisplay(); renderArtifacts(); persistSave();
+      }
+      return true;
     }
 
     function recordMuseumWeight(stone, state = saveState) {
@@ -209,7 +230,7 @@
       const canEarn = nextCoins <= Number.MAX_SAFE_INTEGER, canDescend = nextDepth <= limit;
       return `<b class="prestige-reward">Получишь ◄ ${exact(reward)}</b><span class="prestige-next">${canEarn || canDescend ? "До большей награды за забег:" : "Максимальная награда"}</span><div class="prestige-routes">
         ${canDescend ? route("Глубина", maxDepth, depthFloor, nextDepth, depthReward) : `<div>Глубина: ${exact(maxDepth)} · следующих порогов нет</div>`}
-        ${canEarn ? route("Монеты", coins, coinFloor, nextCoins, coinReward) : ""}</div>`;
+        ${canEarn ? route("Монеты", coins, Math.min(coins, Math.ceil(coinFloor)), Math.ceil(nextCoins), coinReward) : ""}</div>`;
     }
 
     function updatePrestigeUI() {
@@ -274,20 +295,44 @@
       museumCanvases.forEach((canvas, mineral) => drawMuseumStone(mineral, canvas));
     }
 
+    const artifactDustCount = document.getElementById("artifact-dust-count");
+    artifactDustCount.title = `Пыль: 1 за ${CONFIG.artifactDust.breaksPerDust} расколов с глубины ${CONFIG.artifactDust.minDepth}`;
+
+    function updateArtifactDustDisplay() {
+      artifactDustCount.textContent = `✦ ${priceFormatter.format(saveState.artifactDust)} пыли`;
+      for (const button of ui.artifactsGrid.querySelectorAll("[data-upgrade-artifact]")) {
+        const level = saveState.artifacts[button.dataset.upgradeArtifact];
+        button.setAttribute("aria-disabled", saveState.artifactDust < CONFIG.artifactDust.costs[level]);
+      }
+    }
+
     function renderArtifacts() {
       ui.artifactsTitle.textContent = `АРТЕФАКТЫ ${saveState.stats.artifactCount} / ${CONFIG.artifacts.length}`;
       ui.artifactsGrid.replaceChildren(...CONFIG.artifacts.map(artifact => {
         const level = saveState.artifacts[artifact.id] || 0, maxed = level === artifact.max, card = document.createElement("article");
+        const cost = CONFIG.artifactDust.costs[level];
         card.className = "artifact-card" + (!level ? " missing" : maxed ? " maxed" : ""); card.dataset.artifact = artifact.id;
         card.style.setProperty("--artifact", artifact.color);
         card.innerHTML = level ? `<span class="artifact-card-symbol" aria-hidden="true">${artifact.symbol}</span>${maxed ? '<span class="artifact-max">МАКС</span>' : ""}
           <h3>${artifact.name}</h3><p class="artifact-card-description">${artifact.description}</p>
           <div class="artifact-dots" role="img" aria-label="Уровень ${level} из ${artifact.max}">${Array.from({ length: artifact.max }, (_, index) => `<span class="${index < level ? "filled" : ""}" aria-hidden="true"></span>`).join("")}</div>
-          <p class="artifact-card-value">${artifact.format(artifact.value(level))}</p>`
+          <p class="artifact-card-value">${artifact.format(artifact.value(level))}</p>${maxed ? "" : `
+          <button class="artifact-upgrade-button" type="button" data-upgrade-artifact="${artifact.id}" data-action-sound aria-label="Улучшить: ${artifact.name} · ${cost} пыли">УЛУЧШИТЬ · ${cost} ✦</button>`}`
           : '<span class="artifact-silhouette" aria-hidden="true"></span><h3>???</h3><p class="museum-record">НЕ НАЙДЕН</p>';
         return card;
       }));
+      updateArtifactDustDisplay();
     }
+
+    document.getElementById("artifacts-grid").addEventListener("overlaypress", event => {
+      const button = event.target.closest("[data-upgrade-artifact]");
+      if (!button) return;
+      event.stopPropagation();
+      const { upgradeArtifact: id } = button.dataset, focused = document.activeElement === button;
+      if (upgradeArtifactWithDust(id) && focused) {
+        (ui.artifactsGrid.querySelector(`[data-upgrade-artifact="${id}"]`) ?? document.getElementById("close-artifacts")).focus({ preventScroll: true });
+      }
+    });
 
     function showArtifactFind() {
       if (!saveState.pendingArtifact || find || saveState.finds || !ui.artifactFindOverlay.hidden) return false;
@@ -303,6 +348,10 @@
       const duplicateCoins = coinIncome(CONFIG.artifactDuplicateCoins, stats.incomeMultiplier);
       ui.artifactUpgrade.textContent = maxed ? `Уровень уже максимальный · вместо дубликата ◈ ${formatNumber(duplicateCoins)}`
         : `Было → Стало: ${artifact.format(artifact.value(previousLevel))} → ${artifact.format(artifact.value(level))}`;
+      if (maxed) {
+        const dust = document.createElement("small");
+        dust.textContent = "+1 пыль"; ui.artifactUpgrade.append(dust);
+      }
       ui.artifactLevel.textContent = `УРОВЕНЬ ${level} / ${artifact.max}`;
       ui.artifactLevels.replaceChildren(...Array.from({ length: artifact.max }, (_, index) => {
         const segment = document.createElement("span"); segment.className = "skill-level-segment" + (index < level ? " filled" : ""); segment.setAttribute("aria-hidden", "true"); return segment;
@@ -310,7 +359,7 @@
       ui.artifactLevels.setAttribute("aria-valuenow", level); ui.artifactLevels.setAttribute("aria-valuemax", artifact.max);
       ui.artifactLevels.setAttribute("aria-valuetext", `${level} из ${artifact.max}`);
       openScreen(ui.artifactFindOverlay); ui.collectArtifact.focus({ preventScroll: true });
-      ui.announcement.textContent = `${artifact.name}. Артефакт. ${ui.artifactEffect.textContent}. Уровень ${level} из ${artifact.max}.${maxed ? ` Дубликат: ◈ ${formatNumber(duplicateCoins)}.` : ""} Нажми «Забрать» или тапни в любое место.`;
+      ui.announcement.textContent = `${artifact.name}. Артефакт. ${ui.artifactEffect.textContent}. Уровень ${level} из ${artifact.max}.${maxed ? ` Дубликат: ◈ ${formatNumber(duplicateCoins)} и 1 пыль.` : ""} Нажми «Забрать» или тапни в любое место.`;
       return true;
     }
 
@@ -320,6 +369,7 @@
       const target = ui.openArtifacts.querySelector(".artifact-glyph").getBoundingClientRect(), previousPeriod = stats.drillPeriod;
       const reward = recordFoundArtifact(artifact.id); saveState.pendingArtifact = null; artifactOrigin = null;
       MineAudio.play(reward.coins ? "coin" : "ui");
+      if (reward.dust) updateArtifactDustDisplay();
       stats = recomputeStats(); drillElapsed *= stats.drillPeriod / previousPeriod; drillElapsed2 *= stats.drillPeriod / previousPeriod;
       checkAchievements(); animateCoins(); updateControls(); updateBestDisplay(); persistSave();
       if (!reduceMotion) {
@@ -336,7 +386,7 @@
       } else {
         closeScreen(ui.artifactFindOverlay); pulseChip(ui.openArtifacts); ui.scene.focus({ preventScroll: true });
       }
-      ui.announcement.textContent = `${artifact.name} в коллекции. Уровень ${reward.level} из ${artifact.max}.${reward.coins ? ` Получено ${reward.coins} монет.` : ""}`;
+      ui.announcement.textContent = `${artifact.name} в коллекции. Уровень ${reward.level} из ${artifact.max}.${reward.coins ? ` Получено ${reward.coins} монет и ${reward.dust} пыль.` : ""}`;
     }
 
     function finishArtifactFlight() {

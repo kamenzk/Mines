@@ -1,13 +1,13 @@
 "use strict";
 
-const CACHE = "mine-v10";
+const CACHE = "mine-v15";
 const SCOPE = self.registration.scope;
 const INDEX = new URL("./index.html", SCOPE);
 const VERSION_PATH = new URL("./version.json", SCOPE).pathname;
 const ROOT = new URL(SCOPE).pathname;
 const SHELL = [
   "./index.html", "./styles.css", "./styles-progression.css",
-  "./bootstrap.js", "./storage.js", "./audio.js", "./config.js",
+  "./bootstrap.js", "./platform.js", "./storage.js", "./audio.js", "./config.js",
   "./render.js", "./game.js", "./skills.js", "./meta.js",
   "./ui.js", "./tutorial.js", "./ui-debug.js", "./self-check-progression.js",
   "./self-check.js", "./main.js", "./sw.js", "./manifest.webmanifest"
@@ -70,7 +70,7 @@ self.addEventListener("fetch", event => {
   const { request } = event;
   if (request.method !== "GET" || !request.url.startsWith(SCOPE)) return;
   const path = new URL(request.url).pathname;
-  if (path === VERSION_PATH) return;
+  if (path === VERSION_PATH || path === "/sdk.js") return;
   if (request.mode === "navigate") {
     if (path === ROOT || path === INDEX.pathname) event.respondWith(networkFirst(request));
   } else {

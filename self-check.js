@@ -15,22 +15,24 @@
       console.assert(Object.entries({ limonite: 0.24, pyrite: 0.32, "smoky-quartz": 0.45, quartz: 0.5,
         malachite: 6, amethyst: 9, azurite: 10, fluorite: 12, emerald: 29, kyanite: 34, topaz: 90, ruby: 110,
         meteorite: 2, rhodochrosite: 16, cryolite: 22, morganite: 320, sapphire: 400, "watermelon-tourmaline": 420, diamond: 600, alexandrite: 1300,
-        obsidian: 125, "star-iron": 300, moonstone: 1500, "black-opal": 2200, "void-crystal": 20000
+        "star-iron": 80, obsidian: 90, moonstone: 1500, "black-opal": 2200, "void-crystal": 20000
       }).every(([id, price]) => mineralsById[id]?.pricePerGram === price), "Неверные цены за грамм");
       console.assert(Object.entries(CONFIG.legacyBalance.v1.skills).every(([id, old]) => {
         const skill = CONFIG.skills[id], max = { sharpen: 5, steel: 10, heft: 6, sift: 7, maintenance: 7, accurateEye: 6, dutyFree: 6, appraiser: 6, shelves: 6, patron: 15 }[id];
         return skill && skill.base >= 2.4 * old.base && Math.abs(skill.growth - old.growth - 0.25) < 1e-10 && (max === undefined || skill.max === max);
       }), "Неверные цены, рост или пределы уровней");
+      console.assert([2.4, 10.1, 100, 100.1].map(roundUpPrice).join() === "3,11,100,110"
+        && ["steel", "sift", "hammer", "vein"].map(id => skillCost(id, 0)).join() === "360,1200,44000,30000", "Цены покупок округляются вверх до двух значащих цифр");
       const skillBudget = newSaveState(); skillBudget.skills.sharpen = 1;
-      const threeLevelsCost = [0, 1, 2].reduce((sum, level) => sum + skillCost("steel", level), 0);
+      const threeLevelsCost = 2060;
       skillBudget.coins = threeLevelsCost;
       const budgetBefore = serializeSave(skillBudget), affordable = affordableSkillPurchase("steel", skillBudget);
       console.assert(affordable.levels === 3 && affordable.cost === threeLevelsCost && serializeSave(skillBudget) === budgetBefore, "МАКС показывает ровно три доступных уровня, не изменяя сейв");
       console.assert(affordableSkillPurchase("steel", { ...skillBudget, coins: threeLevelsCost - 1 }).levels === 2
         && affordableSkillPurchase("steel", { ...skillBudget, coins: skillCost("steel", 0) }).levels === 1, "Каждая цена округляется отдельно; один доступный уровень не требует кнопки МАКС");
       const steelBonus = CONFIG.skills.steel.effects.sale;
-      console.assert(skillEffectAt("steel", 2, skillBudget) === effectPercent(steelBonus * 2, true) && skillEffectAt("steel", 3, skillBudget) === effectPercent(steelBonus * 3, true)
-        && skillEffectAt("appraiser", 2, skillBudget) === "+1,28%" && skillEffectAt("patron", CONFIG.skills.patron.max, skillBudget) === "×2" && serializeSave(skillBudget) === budgetBefore, "Превью эффектов использует recomputeStats, не меняет уровни и работает при пустом музее");
+      console.assert(skillEffectAt("steel", 1, skillBudget) === "+15%" && skillEffectAt("steel", 2, skillBudget) === "+30%" && skillEffectAt("heft", 1, skillBudget) === "5%"
+        && skillEffectAt("appraiser", 2, skillBudget) === "+1%" && skillEffectAt("patron", CONFIG.skills.patron.max, skillBudget) === "×2" && serializeSave(skillBudget) === budgetBefore, "Превью эффектов использует recomputeStats, не меняет уровни и работает при пустом музее");
       const singlePurchase = purchaseSkillLevels("steel", false, skillBudget);
       console.assert(singlePurchase.levels === 1 && singlePurchase.cost === skillCost("steel", 0) && skillBudget.skills.steel === 1 && skillBudget.coins === threeLevelsCost - singlePurchase.cost, "Основная кнопка покупает только один уровень");
       skillBudget.skills.steel = 0; skillBudget.coins = threeLevelsCost;
@@ -59,17 +61,18 @@
       const jeweler = newSaveState();
       Object.keys(CONFIG.skills).filter(id => CONFIG.skills[id].branch === "jeweler").forEach(id => { jeweler.skills[id] = CONFIG.skills[id].max; });
       const jewelerStats = recomputeStats(jeweler);
-      console.assert(jewelerStats.cuttingUnlocked && jewelerStats.cutRetryUnlocked && Math.abs(jewelerStats.cutZoneWidth - 0.2944) < 1e-10 && Math.abs(jewelerStats.cutIdealHalfWidth - 0.0784) < 1e-10
-        && jewelerStats.cutPassSeconds > base.cutPassSeconds && Math.abs(jewelerStats.cutFeeRate - 0.0232) < 1e-10 && Math.abs(jewelerStats.cutMultipliers.perfect - 3.08) < 1e-10
-        && Math.abs(jewelerStats.cutMultipliers.good - 2.04) < 1e-10 && jewelerStats.cutMultipliers.chip === 0.7, "Неверные эффекты ветки ювелира");
+      console.assert(jewelerStats.cuttingUnlocked && jewelerStats.cutRetryUnlocked && Math.abs(jewelerStats.cutZoneWidth - 0.28) < 1e-10 && Math.abs(jewelerStats.cutIdealHalfWidth - 0.076) < 1e-10
+        && jewelerStats.cutPassSeconds > base.cutPassSeconds && Math.abs(jewelerStats.cutFeeRate - 0.04) < 1e-10 && Math.abs(jewelerStats.cutMultipliers.perfect - 3.1) < 1e-10
+        && Math.abs(jewelerStats.cutMultipliers.good - 2) < 1e-10 && jewelerStats.cutMultipliers.chip === 0.7, "Неверные эффекты ветки ювелира");
       console.assert(Math.abs(cutMarkerAt(0.55, jewelerStats, CONFIG.cutting.raritySpeed.epic) - 0.5 * 1.3 / 1.54) < 1e-10, "Скорость редкости и замедление Точного глаза работают вместе");
       for (let level = 0; level <= CONFIG.skills.dutyFree.max; level++) {
         const current = recomputeStats({ ...jeweler, skills: { ...jeweler.skills, accurateEye: level, dutyFree: level } });
-        console.assert(Math.abs(current.cutFeeRate - (0.1 - level * 0.0128)) < 1e-10 && Math.abs(current.cutZoneWidth - (0.16 + level * 0.0224)) < 1e-10
-          && Math.abs(current.cutIdealHalfWidth - (0.04 + level * 0.0064)) < 1e-10 && Math.abs(current.cutPassSeconds - 1.1 * (1 + level * 0.09)) < 1e-10, "Каждый уровень глаза и пошлины должен линейно влиять на огранку");
+        console.assert(Math.abs(current.cutFeeRate - (0.1 - level * 0.01)) < 1e-10 && Math.abs(current.cutZoneWidth - (0.16 + level * 0.02)) < 1e-10
+          && Math.abs(current.cutIdealHalfWidth - (0.04 + level * 0.006)) < 1e-10 && Math.abs(current.cutPassSeconds - 1.1 * (1 + level * 0.09)) < 1e-10, "Каждый уровень глаза и пошлины должен линейно влиять на огранку");
       }
       const polished = { type: "obsidian", weight: 65, seed: 4, cut: { phase: "result", basePrice: 1240, quality: "perfect", multiplier: 3.2, retryUsed: false, position: 0.5 } };
-      console.assert(stonePrice(polished, 99, 0) === 3968 && cutFee(polished, base) === 124 && cutFee(polished, jewelerStats) === 29, "Огранка и повторная пошлина считаются от исходной цены, без повторного бонуса витрины");
+      console.assert(stonePrice(polished, 99, 0) === 3968 && cutFee(polished, base) === 124 && cutFee(polished, jewelerStats) === 50, "Огранка и повторная пошлина считаются от исходной цены, без повторного бонуса витрины");
+      console.assert(validCut({ ...polished.cut, multiplier: 3.08 }) && validCut({ ...polished.cut, quality: "good", multiplier: 2.04 }), "Сохранённая огранка сохраняет прежние множители");
       console.assert(cutFee({ type: "limonite", weight: 30, seed: 1 }, base) === 1 && copyStone(polished).cut !== polished.cut && JSON.stringify(copyStone(polished)) === JSON.stringify(polished), "Округление пошлины и копирование огранённого камня должны сохраняться");
       console.assert(base.cutMultipliers.perfect > base.cutMultipliers.good && base.cutMultipliers.good > base.cutMultipliers.rough && base.cutMultipliers.rough > base.cutMultipliers.chip, "Качество должно явно улучшать цену");
       jeweler.showcase = [copyStone(polished)]; jeweler.cuts = 34; jeweler.perfectCuts = 7;
@@ -90,14 +93,14 @@
         console.assert(donation && donation.refund === 0 && collector.coins === 1234 && collector.museum.length === index + 1 && !donateToMuseum(stone, collector), "Сдача бесплатна, не продаёт камень и не принимает дубликаты");
         console.assert(donation.milestones.length === (expectedMilestone ? 1 : 0) && current.showcaseSlots === 3 + (index >= 2 ? 1 : 0) + (index >= 5 ? 1 : 0), "Музейные вехи должны выдаваться ровно один раз");
       });
-      const fullMuseumBonus = CONFIG.minerals.reduce((sum, mineral) => sum + CONFIG.museumBonus[mineral.rarity], 0);
-      console.assert(collector.museumMilestones.join() === milestoneCounts && Math.abs(recomputeStats(collector).saleMultiplier - (1 + fullMuseumBonus) * 1.35) < 1e-10, "Полная коллекция должна давать все бонусы редкости и ×1.35");
+      console.assert(collector.museumMilestones.join() === milestoneCounts && Math.abs(recomputeStats(collector).saleMultiplier - 3.5 * 1.35) < 1e-10, "Бонус полной коллекции ограничен до применения вехи ×1.35");
       recordMuseumWeight({ type: "limonite", weight: 80 }, collector); recordMuseumWeight({ type: "limonite", weight: 30 }, collector);
       console.assert(collector.museumRecords.limonite === 80 && collector.museum.length === CONFIG.minerals.length, "Более крупный образец обновляет рекорд без повторной сдачи");
+      const museum = collector.museum.slice(0, 10), museumBase = exhibitBonus(museum, 0, 0);
       for (let level = 0; level <= CONFIG.skills.appraiser.max; level++) {
         for (let patron = 0; patron <= CONFIG.skills.patron.max; patron++) {
-          const current = recomputeStats({ ...collector, skills: { ...collector.skills, appraiser: level, patron } });
-          console.assert(Math.abs(1 + current.museumBonus - (1 + (fullMuseumBonus + 0.0064 * CONFIG.minerals.length * level) * (1 + CONFIG.skills.patron.effects.museumBoost * patron)) * 1.35) < 1e-10, "Оценщик усиливает каждый тип, Меценат умножает проценты, полная коллекция — все цены");
+          const current = recomputeStats({ ...collector, museum, skills: { ...collector.skills, appraiser: level, patron } });
+          console.assert(Math.abs(1 + current.museumBonus - (1 + (museumBase + 0.005 * museum.length * level) * (1 + CONFIG.skills.patron.effects.museumBoost * patron)) * 1.35) < 1e-10, "Оценщик усиливает каждый тип, Меценат умножает проценты, веха — все цены");
         }
       }
       const restorer = newSaveState(); restorer.coins = 100;
@@ -130,6 +133,7 @@
       console.assert(stages.join() === "0,3,3", "Трещины должны нарастать и сохраняться");
       for (let tier = 1; tier <= geologyTiers; tier++) {
         const state = newSaveState();
+        state.depth = 15;
         state.skills.guide = tier >= 2 ? 1 : 0;
         state.skills.sift = state.skills.expertise = tier >= 3 ? 1 : 0;
         state.skills.vein = tier === 4 ? 1 : 0;
@@ -200,8 +204,15 @@
       all.depth = 15;
       const maxed = recomputeStats(all);
       const maxDouble = CONFIG.skills.heft.effects.double * 6, maxDrillSpeed = CONFIG.skills.maintenance.effects.drillSpeed * 7;
-      console.assert(maxed.damage === 10 && maxed.doubleChance === maxDouble && maxed.heavyChance === 0.16 && maxed.maxHits === 3 && maxed.maxDepth === 30 && maxed.unlockedTier === 4 && maxed.drillCount === 2 && maxed.autoSellUnlocked
-        && Math.abs(maxed.drillPeriod - 3 / (1 + maxDrillSpeed)) < 1e-10 && Math.abs(maxed.saleMultiplier - (1.32 + steelBonus * 10) * 3 * 2.68) < 1e-10, "Неверные эффекты скиллов");
+      console.assert(maxed.damage === 10 && maxed.doubleChance === maxDouble && maxed.heavyChance === 0.16 && maxed.maxHits === 7 && maxed.maxDepth === 30 && maxed.unlockedTier === 4 && maxed.drillCount === 2 && maxed.autoSellUnlocked
+        && Math.abs(maxed.drillPeriod - 3 / (1 + maxDrillSpeed)) < 1e-10 && Math.abs(maxed.saleMultiplier - (1.3 + steelBonus * 10) * 4.68) < 1e-10, "Неверные эффекты скиллов");
+      for (const [depth, tier] of [[1, 1], [2, 1], [3, 2], [7, 2], [8, 3], [14, 3], [15, 4]]) {
+        const current = recomputeStats({ ...all, depth });
+        console.assert(mineralsById[generateStone(current, () => 0.9999).type].tier === tier
+          && mineralsById[generateStone(current, () => 0, 3).type].tier === Math.min(tier, 3), "Глубина ограничивает и ролл, и гарантию эпика");
+      }
+      console.assert(zaboiIds.map(zaboi => recomputeStats({ ...all, depth: 1, zaboi }).maxHits).join() === "3,9,15"
+        && zaboiIds.map(zaboi => recomputeStats({ ...all, depth: 30, zaboi }).maxHits).join() === "11,17,23", "Прочность всех забоев растёт с глубиной до +8");
       console.assert(canBuySkill("hammer", { ...all, skills: { ...all.skills, hammer: 0 } }) && canBuySkill("precision", { ...all, skills: { ...all.skills, precision: 0 } }), "Оба варианта вилки можно купить");
       all.rock = freshRock(maxed.maxHits); all.autoSell = true;
       all.epicBreaks = 119; all.veinBreaks = 24;
@@ -217,25 +228,27 @@
       for (let i = 0; i < 40; i++) recordBreak(descent);
       console.assert(descent.depth === 3 && descent.depthBreaks === 12, "Глубина не должна выйти за открытый потолок");
       descent.skills.descent1 = 1; recordBreak(descent);
-      console.assert(descent.depth === 4 && Math.abs(recomputeStats(descent).saleMultiplier - 1.2 * 1.36) < 1e-10, "Спуск I открывает диапазон 4–6, бонусы цены применяются один раз");
+      console.assert(descent.depth === 4 && recomputeStats(descent).maxHits === 4 && Math.abs(recomputeStats(descent).saleMultiplier - 1.56) < 1e-10, "Спуск I открывает диапазон 4–6, прочность и цена растут");
       const deep = newSaveState();
       Object.assign(deep, { depth: 14, depthBreaks: 11, totalBreaks: 167, epicBreaks: 119, coins: 96000 });
       Object.assign(deep.skills, { hardSeam: 1, crystalFace: 1, descent1: 1, descent2: 1, descent3: 1, core: 1 });
       deep.zaboiBreaks.soft = deep.totalBreaks;
-      for (const [id, hits, weight, odds] of [["hard", 9, 1.15, [0.83, 0.135, 0.031, 0.004, 0]], ["crystal", 15, 1.3, [0.541, 0.37, 0.078, 0.011, 0]]]) {
+      for (const [id, hits, weight, odds] of [["hard", 13, 1.15, [0.83, 0.135, 0.031, 0.004, 0]], ["crystal", 19, 1.3, [0.541, 0.37, 0.078, 0.011, 0]]]) {
         deep.zaboi = id;
         const current = recomputeStats(deep), stone = generateStone(current, () => 0.9999);
         console.assert(current.maxHits === hits && current.weightMultiplier === weight && validStone(stone) && stone.zaboi === id && mineralsById[stone.type].tier === 1
-          && rarityOrder.every((rarity, index) => Math.abs(current.chances[rarity] - odds[index]) < 1e-10), "Забой меняет прочность, вес и шансы; закрытые тиры и миф до глубины 15 не выпадают");
+          && rarityOrder.every((rarity, index) => Math.abs(current.chances[rarity] - odds[index]) < 1e-10), "Забой меняет прочность, вес и шансы; закрытые тиры не выпадают");
       }
       Object.assign(deep.skills, { guide: 1, sift: 1, expertise: 1, vein: 1 });
-      const beforeCore = recomputeStats(deep), enteredCore = recordBreak(deep, beforeCore), atCore = recomputeStats(deep), mythicRoll = 0.9998;
+      const enteredCore = recordBreak(deep), atCore = recomputeStats(deep), mythicRoll = 0.9998;
       console.assert(deep.depth === 15 && deep.depthBreaks === 0 && deep.veinBreaks === 1 && enteredCore.descended && enteredCore.epic
-        && atCore.veinEvery === 25 && atCore.chances.mythic === 0.0002 && Math.abs(beforeCore.chances.common - atCore.chances.common - 0.0002) < 1e-10
-        && rollRarity(beforeCore.chances, mythicRoll) === "legendary" && rollRarity(atCore.chances, mythicRoll - 1e-9) === "legendary"
-        && makeDrops(enteredCore, atCore, () => mythicRoll)[0].type === "void-crystal"
-        && generateStone({ ...atCore, unlockedTier: 1 }, () => mythicRoll).type === "void-crystal"
-        && recomputeStats({ ...deep, zaboi: "hard" }).chances.mythic === 0, "Вход на глубину 15 открывает кристальный миф ровно на 0,02%; геология и гарантия эпика его не блокируют");
+        && atCore.veinEvery === 25 && mineralsById[makeDrops(enteredCore, atCore, () => mythicRoll)[0].type].tier === 4, "На входе в Ядро открываются легендарные камни и начинается счётчик жилы");
+      const beforeMythic = recomputeStats({ ...deep, depth: 19 }), atMythic = recomputeStats({ ...deep, depth: 20 });
+      console.assert(beforeMythic.chances.mythic === 0 && atMythic.chances.mythic === 0.0002
+        && Math.abs(beforeMythic.chances.common - atMythic.chances.common - 0.0002) < 1e-10
+        && rollRarity(beforeMythic.chances, mythicRoll) === "legendary" && rollRarity(atMythic.chances, mythicRoll - 1e-9) === "legendary"
+        && generateStone({ ...atMythic, unlockedTier: 1 }, () => mythicRoll, 3).type === "void-crystal"
+        && ["soft", "hard"].every(zaboi => recomputeStats({ ...deep, depth: 20, zaboi }).chances.mythic === 0), "Миф с шансом 0,02% выпадает только в кристальном забое с глубины 20, независимо от геологии и гарантии эпика");
       deep.depthBreaks = 13; deep.veinBreaks = 23;
       const lastCoreBreak = recordBreak(deep), firstDeepBreak = recordBreak(deep);
       console.assert(!lastCoreBreak.descended && !lastCoreBreak.vein && firstDeepBreak.descended && firstDeepBreak.vein
@@ -255,7 +268,7 @@
       console.assert(old && old.version === SAVE_VERSION && old.skills.sharpen === 3 && old.skills.drill === 1 && old.coins > 100 && !("inventory" in old) && JSON.stringify(old.best) === JSON.stringify(oldStone), "Миграция v1 должна продавать остатки и компенсировать лишние уровни");
       const previous = { version: 2, coins: 27, skills: { sharpen: 2, steel: 1, heft: 0, guide: 2, expertise: 1, vein: 0, descent1: 1, descent2: 1, descent3: 1, backpack: 2, drill: 3 }, depth: 7, depthBreaks: 8, rock: { hp: 10, seed: 2831555716, crackStage: 1 }, inventory: [oldStone], best: oldStone };
       const untouched = JSON.stringify(previous), migrated = validateSave(previous);
-      console.assert(migrated && migrated.depth === 7 && migrated.depthBreaks === 8 && migrated.rock.hp === 2 && migrated.rock.seed === previous.rock.seed && migrated.skills.sift === 1 && migrated.skills.sharpen === 2 && migrated.coins > previous.coins && JSON.stringify(previous) === untouched && serializeSave(validateSave(migrated)) === serializeSave(migrated), "Миграция v2 сохраняет долю прочности и прогресс, не повторяя продажу");
+      console.assert(migrated && migrated.depth === 7 && migrated.depthBreaks === 8 && migrated.rock.hp === 3 && migrated.rock.seed === previous.rock.seed && migrated.skills.sift === 1 && migrated.skills.sharpen === 2 && migrated.coins > previous.coins && JSON.stringify(previous) === untouched && serializeSave(validateSave(migrated)) === serializeSave(migrated), "Миграция v2 сохраняет долю прочности и прогресс, не повторяя продажу");
       const legacyTools = validateSave({ ...previous, depth: 1, rock: { hp: 6, seed: 123 }, skills: { steel: 1, hammer: 2 } });
       console.assert(legacyTools?.coins === 27 + Math.round(30 * 250 * (1 + 0.25 + 0.4)), "Старый инвентарь продаётся один раз по прежней цене, бонусы стали и молота складываются");
       const emptyAchievements = newSaveState();
@@ -342,6 +355,29 @@
       console.assert(CONFIG.artifactChance === 0.0012 && CONFIG.artifactGuarantee === 400 && CONFIG.artifactDuplicateCoins === 500
         && CONFIG.artifacts.length === 6 && Object.keys(artifactsById).length === 6 && CONFIG.artifacts.every(artifact => artifact.max === 5
           && typeof artifact.effect === "function" && Array.from({ length: 5 }, (_, index) => artifact.format(artifact.value(index + 1))).every(text => text && !text.includes("NaN"))), "Нужны шесть реликвий с пятью уровнями, шансом 0.12% и гарантией на 400 расколах");
+      const dustMine = newSaveState(), { minDepth: dustDepth, breaksPerDust, costs: dustCosts } = CONFIG.artifactDust;
+      dustMine.depth = dustDepth - 1; dustMine.depthBreaks = breaksForDepth(dustMine.depth) - 1;
+      console.assert(dustDepth === 15 && breaksPerDust === 25 && dustCosts.join() === "3,6,10,15,20"
+        && !recordDustBreaks(dustMine, 50) && recordBreak(dustMine, { ...recomputeStats(dustMine), maxDepth: dustDepth }).descended
+        && dustMine.dustBreaks === 0 && dustMine.artifactDust === 0, "Расколы на 14, включая спуск на 15, не дают пыль");
+      for (let i = 1; i < breaksPerDust; i++) recordBreak(dustMine);
+      console.assert(dustMine.artifactDust === 0 && dustMine.dustBreaks === 24 && recordBreak(dustMine).dustEarned
+        && dustMine.artifactDust === 1 && dustMine.dustBreaks === 0 && recordDustBreaks(dustMine, 54)
+        && dustMine.artifactDust === 3 && dustMine.dustBreaks === 4, "25-й раскол даёт пыль; оффлайн начисляет весь пакет и сохраняет остаток");
+
+      const dustBuyer = newSaveState(); dustBuyer.artifactDust = 5; dustBuyer.dustBreaks = 17;
+      console.assert(!upgradeArtifactWithDust("echo", dustBuyer) && dustBuyer.artifactDust === 5, "Пыль не открывает артефакт уровня 0");
+      recordFoundArtifact("echo", dustBuyer); dustBuyer.stats.echoHits = 9;
+      console.assert(!upgradeArtifactWithDust("echo", dustBuyer) && dustBuyer.artifactDust === 5 && dustBuyer.artifacts.echo === 1, "Пяти пылинок не хватает на второй уровень");
+      dustBuyer.artifactDust = 7;
+      console.assert(upgradeArtifactWithDust("echo", dustBuyer) && dustBuyer.artifactDust === 1 && dustBuyer.artifacts.echo === 2
+        && dustBuyer.stats.artifactsFound === 1 && dustBuyer.stats.maxArtifactLevel === 2 && dustBuyer.stats.echoHits === 8
+        && recomputeStats(dustBuyer).echoEvery === 9 && !dustBuyer.pendingArtifact, "Апгрейд стоит 6 пыли, усиливает Эхо и не считается новой находкой");
+      creditCoins(CONFIG.prestige.coins, dustBuyer);
+      const dustReloaded = decodeSave(serializeSave(dustBuyer)).data, dustPrestige = dustReloaded && newPrestigeRun(dustReloaded);
+      console.assert([dustReloaded, dustPrestige].every(state => state?.artifactDust === 1 && state.dustBreaks === 17
+        && state.artifacts.echo === 2 && state.stats.artifactsFound === 1 && !!validateSave(state)), "Пыль, остаток расколов и купленный уровень переживают загрузку и престиж");
+
       const relics = newSaveState();
       for (let level = 1; level <= 5; level++) {
         CONFIG.artifacts.forEach(artifact => recordFoundArtifact(artifact.id, relics));
@@ -357,7 +393,7 @@
       const relicsBefore = serializeSave(relics), relicStats = recomputeStats(relics), combinedRelics = recomputeStats({ ...all, artifacts: relics.artifacts });
       console.assert(serializeSave(relics) === relicsBefore && JSON.stringify(recomputeStats(relics)) === JSON.stringify(relicStats)
         && Math.abs(combinedRelics.doubleChance - (maxDouble + 0.12)) < 1e-10 && Math.abs(combinedRelics.drillPeriod - 3 / (1.75 + maxDrillSpeed)) < 1e-10
-        && Math.abs(combinedRelics.cutMultipliers.perfect - 4.12) < 1e-10 && combinedRelics.saleMultiplier === maxed.saleMultiplier,
+        && Math.abs(combinedRelics.cutMultipliers.perfect - 4.14) < 1e-10 && combinedRelics.saleMultiplier === maxed.saleMultiplier,
         "Пересчёт не накапливает эффекты; Резонанс и Хронометр складываются с деревом, Печать усиливает только базу идеала");
       console.assert(makeDrops({ epic: false, vein: false }, relicStats, () => 0.01).length === 2
         && makeDrops({ epic: false, vein: false }, relicStats, () => 0.5).length === 1
@@ -371,6 +407,11 @@
       console.assert(!strikeRock(echoState, echoStats).echo && echoState.stats.echoHits === 0, "По уже расколотой породе Эхо не считает удары");
       echoState.stats.echoHits = 9; recordFoundArtifact("echo", echoState); echoState.rock = freshRock(30);
       console.assert(echoState.stats.echoHits === 8 && strikeRock(echoState, { ...recomputeStats(echoState), maxHits: 30 }).echo, "Улучшение Эха сохраняет приближение к двойному удару");
+      const mixedStats = { ...recomputeStats(echoState), damage: 10, maxHits: 23 };
+      echoState.stats.echoHits = 8; echoState.rock = freshRock(23);
+      console.assert(strikeRock(echoState, mixedStats, "drill").echo && echoState.rock.hp === 17
+        && !strikeRock(echoState, mixedStats).echo && echoState.rock.hp === 7
+        && !strikeRock(echoState, mixedStats, "drill").echo && echoState.rock.hp === 4, "Бур бьёт на треть урона кирки с округлением вниз, Эхо удваивает урон текущего удара");
       const artifactGuarantee = newSaveState();
       for (let i = 0; i < 399; i++) { recordBreak(artifactGuarantee); console.assert(rollArtifact(artifactGuarantee, () => 0.5) === null, "До 400-го раскола гарантии нет"); }
       artifactGuarantee.rock = freshRock(recomputeStats(artifactGuarantee).maxHits);
@@ -401,7 +442,8 @@
       console.assert(awardAchievements(firstRelic).unlocked[0].id === "artifact-first" && firstRelic.coins === 800 && awardAchievements(firstRelic).unlocked.length === 0, "Амулет даёт 800 монет ровно один раз");
       const maxDuplicate = recordFoundArtifact("echo", relics);
       console.assert(maxDuplicate.previousLevel === 5 && maxDuplicate.level === 5 && maxDuplicate.coins === 500 && relics.coins === 500
-        && relics.stats.artifactsFound === 31 && relics.stats.artifactCount === 6, "На максимуме дубликат даёт ровно 500 монет без срабатывания Счастливой монеты");
+        && maxDuplicate.dust === 1 && relics.artifactDust === 1 && !upgradeArtifactWithDust("echo", { ...relics, artifactDust: 50 })
+        && relics.stats.artifactsFound === 31 && relics.stats.artifactCount === 6, "На максимуме дубликат даёт 500 монет и 1 пыль, улучшение недоступно");
       const relicAwards = awardAchievements(relics), relicCoins = relics.coins;
       console.assert(["artifact-first", "artifacts-all", "artifact-max"].every(id => relicAwards.unlocked.some(achievement => achievement.id === id))
         && achievementsById["artifacts-all"].reward === 5000 && achievementsById["artifact-max"].reward === 4000
@@ -413,6 +455,11 @@
       console.assert(restoredRelics && serializeSave(restoredRelics) === savedRelics && serializeSave(validateSave(restoredRelics)) === savedRelics
         && restoredRelics.pendingArtifact === "chronometer" && restoredRelics.stats.echoHits === 5 && restoredRelics.unseenArtifacts,
         "Уровни, счётчики, бейдж, ожидание, тяжёлые камни и усиленная огранка переживают загрузку без потерь");
+      const oldDustSave = JSON.parse(savedRelics); delete oldDustSave.artifactDust; delete oldDustSave.dustBreaks;
+      const migratedDust = validateSave(oldDustSave);
+      console.assert(migratedDust?.artifactDust === 0 && migratedDust.dustBreaks === 0 && migratedDust.artifacts.echo === 5 && migratedDust.coins === relics.coins
+        && validateSave({ ...relics, artifactDust: -1 }) === null && validateSave({ ...relics, dustBreaks: breaksPerDust }) === null,
+        "Старые сейвы получают нулевую пыль без потери уровней и монет; некорректные счётчики отклоняются");
       console.assert(validateSave({ ...relics, artifacts: { ...relics.artifacts, unknown: 1 } }) === null
         && validateSave({ ...relics, artifacts: { ...relics.artifacts, echo: 6 } }) === null && validateSave({ ...relics, artifacts: { echo: 0 } }) === null
         && validateSave({ ...relics, pendingArtifact: "__proto__" }) === null && validateSave({ ...relics, unseenArtifacts: "true" }) === null

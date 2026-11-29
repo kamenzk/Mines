@@ -26,7 +26,7 @@
         && migratedBalance.coins === 1234 && migratedBalance.rock.hp === 2 && migratedBalance.rock.seed === 123 && migratedBalance.skills.patron === 8
         && migratedBalance.skills.hammer === 0 && migratedBalance.skills.precision === 0 && migratedBalance.skills.drone === 0
         && migratedBalance.showcase[0].weight === 30 && migratedBalance.museumRecords.quartz === 12
-        && Math.abs(recomputeStats(migratedBalance).museumBonus - 0.04048) < 1e-10 && serializeSave(oldBalance) === oldBalanceJSON
+        && Math.abs(recomputeStats(migratedBalance).museumBonus - 0.025 * (1 + 8 / 15)) < 1e-10 && serializeSave(oldBalance) === oldBalanceJSON
         && serializeSave(validateSave(migratedBalance)) === serializeSave(migratedBalance), "Миграция баланса сохраняет монеты, старые веса, долю прочности и уровни без навязанных покупок");
       const oldPending = { ...oldBalance, skills: { ...oldBalance.skills, jewelerTable: 1 }, rock: { hp: 0, seed: 123, crackStage: 3 }, finds: { stones: [polished], index: 0 }, pendingArtifact: "echo" };
       const migratedPending = validateSave(oldPending);
@@ -59,7 +59,7 @@
       delete beforeFaces.zaboi; delete beforeFaces.zaboiBreaks; delete beforeFaces.stats.byRarity.mythic;
       const beforeFacesJSON = serializeSave(beforeFaces), migratedFaces = decodeSave(beforeFacesJSON).data;
       console.assert(migratedFaces?.zaboi === "soft" && migratedFaces.depth === 27 && migratedFaces.depthBreaks === 11 && migratedFaces.veinBreaks === 24
-        && migratedFaces.rock.hp === 2 && migratedFaces.rock.seed === 321 && migratedFaces.rock.crackStage === 0 && migratedFaces.zaboiBreaks.soft === 323
+        && migratedFaces.rock.hp === 6 && migratedFaces.rock.seed === 321 && migratedFaces.rock.crackStage === 1 && migratedFaces.zaboiBreaks.soft === 323
         && migratedFaces.coins === 5432 && migratedFaces.offlineMs === HOUR_MS && migratedFaces.saleHistory.soft.prices.join() === "120,180"
         && !migratedFaces.saleHistory.hard.prices.length && !migratedFaces.saleHistory.crystal.prices.length && migratedFaces.stats.byRarity.mythic === 0
         && !migratedFaces.skills.abyss && !migratedFaces.skills.hardSeam && !migratedFaces.skills.crystalFace
@@ -91,13 +91,13 @@
       const offlineSave = serializeSave(offline), offlineRestored = decodeSave(offlineSave).data, boosted = calculateOfflineReward(offlineRestored);
       console.assert(serializeSave(offlineRestored) === offlineSave && offlineRestored.lastSeen === 123456789 && offlineRestored.saleHistory.soft.next === 5
         && offlineRestored.saleHistory.soft.prices.length === 50 && Math.min(...offlineRestored.saleHistory.soft.prices) === 6
-        && boosted.breaks === 973 && boosted.stones === 1062 && boosted.coins === Math.round(1062 * 30.5), "Бонусы буров, Эхо и двойные камни учитываются; кольцо и незабранный доход переживают сейв");
+        && boosted.breaks === 681 && boosted.stones === 742 && boosted.coins === Math.round(742 * 30.5), "Бонусы буров, Эхо и двойные камни учитываются; кольцо и незабранный доход переживают сейв");
       const faceMarket = newSaveState();
       Object.assign(faceMarket.skills, { sharpen: 1, steel: 1, drill: 1, hardSeam: 1, crystalFace: 1, jewelerTable: 1 });
       Object.assign(faceMarket, { zaboi: "crystal", rock: freshRock(15), offlineMs: HOUR_MS, best: { ...quartz, zaboi: "hard" } });
       const emptyCrystal = calculateOfflineReward(faceMarket), commonPrice = expectedStonePrice(recomputeStats({ ...faceMarket, zaboi: "soft" }));
       const softSale = sellStone(quartz, faceMarket), hardSale = sellStone(faceMarket.best, faceMarket);
-      console.assert(softSale.value === 22 && hardSale.value === 35 && emptyCrystal.coins === Math.round(emptyCrystal.stones * commonPrice * 1.3 * 2.4)
+      console.assert(softSale.value === 22 && hardSale.value === 35 && emptyCrystal.breaks === 51 && emptyCrystal.coins === Math.round(emptyCrystal.stones * commonPrice * 1.3 * 2.4)
         && calculateOfflineReward(faceMarket).coins === emptyCrystal.coins, "Пустое кольцо берёт цену своего забоя, продажи из других забоев на неё не влияют");
       const cutCrystal = { ...quartz, weight: 39, zaboi: "crystal", cut: { ...polished.cut, basePrice: 99, multiplier: 2.6 } };
       faceMarket.showcase.push(cutCrystal);
@@ -120,17 +120,22 @@
       recordBreak(offline);
       console.assert(offline.totalBreaks === 1 && offline.stats.breaks === 101, "Активный раскол не сбрасывает статистику оффлайна");
       const byDepth = prestigeForecast({ coins: 0, maxDepth: 15 }), byIncome = prestigeForecast({ coins: 1000000, maxDepth: 1 });
-      console.assert(!prestigeForecast({ coins: 999999, maxDepth: 14 }).eligible && byDepth.eligible && byDepth.reward === 3
-        && byDepth.nextDepth === 20 && byDepth.depthReward === 4 && byDepth.nextCoins === 200000 && byDepth.coinReward === 5
-        && byIncome.eligible && byIncome.reward === 4 && byIncome.nextCoins === 1800000 && byIncome.coinReward === 6
-        && prestigeForecast({ coins: 1800000, maxDepth: 20 }).reward === 10, "Престиж: независимые пороги, награда и две следующие ступени");
+      console.assert(!prestigeForecast({ coins: 999999, maxDepth: 14 }).eligible && byDepth.eligible && byDepth.reward === 1
+        && byDepth.nextDepth === 20 && byDepth.depthReward === 2 && byDepth.nextCoins === 1000000 && byDepth.coinReward === 3
+        && byIncome.eligible && byIncome.reward === 2 && byIncome.coinFloor === 1000000 && Math.ceil(byIncome.nextCoins) === 10079369 && byIncome.coinReward === 4
+        && prestigeForecast({ coins: 10079368, maxDepth: 1 }).reward === 2 && prestigeForecast({ coins: 10079369, maxDepth: 1 }).reward === 4
+        && [1000000, 100000000, 2000000000].map(coins => prestigeForecast({ coins, maxDepth: 30 }).reward).join() === "5,9,21", "Престиж: независимые пороги, награда и две следующие ступени");
 
-      const veteran = { ...collector, skills: { ...all.skills }, saleHistory: structuredClone(faceMarket.saleHistory), coins: 0, zaboi: "crystal", autoSell: true, offlineMs: HOUR_MS, lastSeen: 42,
-        depth: 15, depthBreaks: 4, epicBreaks: 33, veinBreaks: 9, runBreaks: 180, totalBreaks: 180, zaboiBreaks: { soft: 100, hard: 50, crystal: 30 },
-        rock: { hp: 3, crackStage: 2, seed: 8 }, artifacts: {}, best: cutCrystal, showcase: collector.showcase.map(stone => stone.type === cutCrystal.type ? cutCrystal : stone),
+      const veteran = { ...collector, balanceVersion: 3, skills: { ...all.skills }, saleHistory: structuredClone(faceMarket.saleHistory), coins: 0, zaboi: "crystal", autoSell: true, offlineMs: HOUR_MS, lastSeen: 42,
+        depth: 15, depthBreaks: 14, epicBreaks: 33, veinBreaks: 9, runBreaks: 180, totalBreaks: 180, zaboiBreaks: { soft: 100, hard: 50, crystal: 30 },
+        rock: { hp: 10, crackStage: 0, seed: 8 }, artifacts: {}, best: cutCrystal, showcase: collector.showcase.map(stone => stone.type === cutCrystal.type ? cutCrystal : stone),
         treeHintSeen: true, audio: { enabled: false, volume: 0.37, music: false }, runStats: { coins: 0, maxDepth: 15 },
         stats: { ...collector.stats, coinsEarned: 0, breaks: 185, maxDepth: 15, shelfFirst: true }, achievements: new Set() };
       creditCoins(1000000, veteran); recordFoundArtifact("echo", veteran); veteran.stats.echoHits = 6; awardAchievements(veteran);
+      const updatedRock = decodeSave(serializeSave(veteran)).data;
+      console.assert(updatedRock?.balanceVersion === CONFIG.balanceVersion && updatedRock.depthBreaks === 14 && updatedRock.rock.hp === 13
+        && updatedRock.rock.crackStage === 0 && updatedRock.rock.seed === 8 && updatedRock.coins === veteran.coins && updatedRock.offlineMs === HOUR_MS
+        && serializeSave(decodeSave(serializeSave(updatedRock)).data) === serializeSave(updatedRock), "Сейв с балансом 3 сохраняет монеты, прогресс и долю прочности на новой глубине");
       const migratedRun = decodeSave(serializeSave(asV3(veteran))).data;
       console.assert(migratedRun?.version === SAVE_VERSION && migratedRun.crystals === 0 && migratedRun.prestigeCount === 0 && migratedRun.runBreaks === 180
         && migratedRun.runStats.coins === veteran.stats.coinsEarned && migratedRun.runStats.maxDepth === 15 && migratedRun.legacyEconomyBonus
@@ -138,7 +143,7 @@
       const beforePrestige = serializeSave(migratedRun), oldStats = recomputeStats(migratedRun);
       let restart = newPrestigeRun(migratedRun, () => 0.5);
       const freshStats = recomputeStats(restart);
-      console.assert(serializeSave(migratedRun) === beforePrestige && restart.prestigeCount === 1 && restart.crystals === 7 && restart.coins === 0
+      console.assert(serializeSave(migratedRun) === beforePrestige && restart.prestigeCount === 1 && restart.crystals === 3 && restart.coins === 0
         && restart.depth === 1 && restart.zaboi === "soft" && restart.rock.hp === base.maxHits && restart.rock.seed !== veteran.rock.seed && !restart.autoSell
         && !restart.depthBreaks && !restart.epicBreaks && !restart.veinBreaks && !restart.offlineMs && !restart.lastSeen && !restart.runBreaks && !restart.runStats.coins
         && Object.values(restart.saleHistory).every(ring => !ring.prices.length) && Object.values(restart.skills).every(level => level === 0), "Престиж сбрасывает только забег и не изменяет прежний сейв");
@@ -157,15 +162,15 @@
         creditCoins(1000000 - restart.runStats.coins, restart);
         restart = newPrestigeRun(restart);
         const awarded = awardAchievements(restart);
-        console.assert(restart.prestigeCount === i && restart.crystals === 7 + 4 * (i - 1) && restart.runStats.coins === 0 && restart.coins === 0
+        console.assert(restart.prestigeCount === i && restart.crystals === 3 + 2 * (i - 1) && restart.runStats.coins === 0 && restart.coins === 0
           && awarded.unlocked.length === Number(i === 5) && restart.pendingAchievementCoins === (i === 5 ? 8000 : 0) && !!validateSave(restart), "Каждый престиж использует только свой забег; скрытая награда выдается на пятом");
       }
 
-      const prices = { heritage: [1, 2, 2, 3, 3, 4, 4, 5, 5, 6], earlyStart: [1, 2, 3, 5, 7], sharpPick: [2, 4, 6, 10, 17], deepDescent: [3, 6, 10, 18, 32], nightWatch: [2, 3, 5, 7], jewelerTaste: [2, 4, 6, 9, 14] };
+      const prices = { heritage: [2, 2, 3, 3, 4, 5, 5, 6, 6, 7, 8, 8, 9, 9], earlyStart: [2, 2, 4, 5, 8], sharpPick: [3, 5, 7, 12, 21], deepDescent: [4, 7, 12, 21, 38], nightWatch: [3, 4, 6, 9], jewelerTaste: [3, 4, 7, 10, 16, 26, 41] };
       const built = newSaveState();
-      console.assert(!purchaseWorkshopLevel("heritage", { ...built, crystals: 1 }) && !purchaseWorkshopLevel("heritage", { ...built, prestigeCount: 1 }), "Мастерская требует престиж и кристаллы");
+      console.assert(!purchaseWorkshopLevel("heritage", { ...built, crystals: 2 }) && !purchaseWorkshopLevel("heritage", { ...built, prestigeCount: 1, crystals: 1 }), "Мастерская требует престиж и кристаллы");
       built.prestigeCount = 1;
-      built.crystals = Object.values(prices).flat().reduce((sum, cost) => sum + cost, 0);
+      built.crystals = 357;
       for (const [id, costs] of Object.entries(prices)) {
         console.assert(costs.length === CONFIG.workshop[id].max && costs.every((cost, level) => workshopCost(id, level) === cost && purchaseWorkshopLevel(id, built))
           && !purchaseWorkshopLevel(id, { ...built, crystals: 1000 }), "Цены округляются вверх; уровни ограничены: " + id);
@@ -173,24 +178,31 @@
       console.assert(built.crystals === 0 && built.coins === 0 && built.depth === 1 && !purchaseWorkshopLevel("__proto__", built), "Мастерская тратит только кристаллы; стартовые эффекты ждут престижа");
       built.rock = freshRock(2);
       const permanent = recomputeStats(built);
-      console.assert(permanent.incomeMultiplier === 1.8 && permanent.maxHits === 2 && rockHitsFor("crystal", permanent.permanent.sharpPick) === 10
+      console.assert(Math.abs(permanent.incomeMultiplier - 1.84) < 1e-10 && permanent.maxHits === 2 && rockHitsFor("crystal", permanent.permanent.sharpPick, built.depth) === 10
         && permanent.offlineLimitHours === 20 && recomputeStats({ ...built, skills: { ...built.skills, nightShift: 3 } }).offlineLimitHours === 32
-        && Object.keys(base.cutMultipliers).every(quality => permanent.cutMultipliers[quality] === base.cutMultipliers[quality] * 1.5), "Эффекты Мастерской не накапливаются при пересчёте");
+        && Object.keys(base.cutMultipliers).every(quality => permanent.cutMultipliers[quality] === base.cutMultipliers[quality] * 1.56), "Эффекты Мастерской не накапливаются при пересчёте");
       const paidMuseum = { ...structuredClone(restorer), skills: { ...restorer.skills, patron: 0 }, museum: [], workshop: built.workshop };
-      console.assert(sellStone(polished, built).value === Math.round(3968 * 1.8) && built.saleHistory.soft.prices[0] === 3968
-        && donateToMuseum(polished, paidMuseum).refund === Math.round(1984 * 1.8), "Наследие не изменяет базу огранки и применяется один раз к продаже и возврату");
+      console.assert(sellStone(polished, built).value === Math.round(3968 * 1.84) && built.saleHistory.soft.prices[0] === 3968
+        && donateToMuseum(polished, paidMuseum).refund === Math.round(1984 * 1.84), "Наследие не изменяет базу огранки и применяется один раз к продаже и возврату");
       const workshopOffline = calculateOfflineReward({ ...built, skills: { ...built.skills, drill: 1 }, offlineMs: 24 * HOUR_MS });
-      console.assert(workshopOffline.capped && workshopOffline.coins === Math.round(workshopOffline.stones * 3968 * 1.8), "Оффлайн использует лимит Вахты и Наследие один раз");
+      console.assert(workshopOffline.capped && workshopOffline.coins === Math.round(workshopOffline.stones * 3968 * 1.84), "Оффлайн использует лимит Вахты и Наследие один раз");
       for (let i = 0; i < 5; i++) recordFoundArtifact("echo", built);
       built.achievements.add("prestige-first");
-      console.assert(recordFoundArtifact("echo", built).coins === 900, "Наследие усиливает и выплату за дубликат");
+      console.assert(recordFoundArtifact("echo", built).coins === 920, "Наследие усиливает и выплату за дубликат");
       creditCoins(1000000, built); awardAchievements(built);
       const boostedStart = newPrestigeRun(built);
       awardAchievements(boostedStart);
       console.assert(boostedStart.coins === 7500 && boostedStart.depth === 11 && boostedStart.runStats.maxDepth === 11 && boostedStart.rock.hp === 2
+        && newPrestigeRun({ ...built, workshop: { ...built.workshop, sharpPick: 0 } }).rock.hp === 6
         && boostedStart.runStats.coins === 0 && boostedStart.pendingAchievementCoins === 3100 && boostedStart.stats.coinsEarned === built.stats.coinsEarned
         && serializeSave(decodeSave(serializeSave(boostedStart)).data) === serializeSave(boostedStart)
         && !validateSave({ ...boostedStart, crystals: -1 }) && !validateSave({ ...boostedStart, workshop: { ...boostedStart.workshop, sharpPick: 6 } })
         && !validateSave({ ...boostedStart, runStats: { coins: 0, maxDepth: 2 } }), "Быстрый старт и спуск действуют только на новый забег; не создают заработок, пропуск древа или повторные выплаты");
+      const oldFind = { ...polished, type: "star-iron", weight: 2000, cut: { ...polished.cut, quality: "chip", multiplier: 0.85 * 1.5 } };
+      const oldWorkshop = { ...structuredClone(boostedStart), best: oldFind, workshop: { ...boostedStart.workshop, jewelerTaste: 5 }, museumRecords: { "star-iron": 2000 } };
+      recordFoundStone(oldFind, oldWorkshop);
+      const restoredWorkshop = decodeSave(serializeSave(oldWorkshop)).data;
+      console.assert(restoredWorkshop?.best.weight === oldFind.weight && restoredWorkshop.best.cut.multiplier === oldFind.cut.multiplier
+        && restoredWorkshop.museumRecords["star-iron"] === oldFind.weight, "Старые веса, музейные рекорды и огранка Мастерской сохраняются");
       console.assert(CONFIG.simulation.stepsPerSecond >= 20 && CONFIG.simulation.tapsPerSecond > 0, "Шаг прогона не превышает 0.05 с");
     }

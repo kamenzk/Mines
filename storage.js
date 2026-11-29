@@ -22,7 +22,7 @@ function decodeSave(text) {
 }
 
 function supportedBalance(version) {
-  return version === undefined || [1, 2, CONFIG.balanceVersion].includes(version);
+  return version === undefined || [1, 2, 3, CONFIG.balanceVersion].includes(version);
 }
 
 const MineStorage = (() => {
@@ -82,7 +82,7 @@ const MineStorage = (() => {
     catch (_) { disk = null; }
   }
 
-  return { save, load, clear, hasStorage, get blocked() { return blocked; }, get migrated() { return migrated; } };
+  return { save, load, clear, hasStorage, serializeSave, decodeSave, get blocked() { return blocked; }, get migrated() { return migrated; } };
 })();
 
 function restoreLifetimeStats(state, extraStones = []) {
@@ -96,7 +96,7 @@ function restoreLifetimeStats(state, extraStones = []) {
   let invested = 0;
   for (const [id, level] of Object.entries(state.skills)) {
     const old = CONFIG.legacyBalance.skills[id];
-    for (let i = 0; i < level; i++) invested += state.balanceVersion === undefined ? Math.round(old.base * Math.pow(old.growth, i)) : skillCostAt(balance.skills[id], i, balance.earlySkillGrowth);
+    for (let i = 0; i < level; i++) invested += state.balanceVersion === undefined ? Math.round(old.base * Math.pow(old.growth, i)) : skillCostAt(balance.skills[id], i, balance.earlySkillGrowth, Math.round);
   }
   restored.coinsEarned = Math.min(Number.MAX_SAFE_INTEGER, state.coins + invested);
   restored.breaks = state.totalBreaks; restored.cuts = state.cuts; restored.perfectCuts = state.perfectCuts;
@@ -165,7 +165,7 @@ function validateSaleRing(raw) {
 function validateSave(raw) {
   if (raw && (raw.version === 1 || raw.version === 2)) return migrateLegacySave(raw);
   if (!raw || ![3, SAVE_VERSION].includes(raw.version) || !Number.isSafeInteger(raw.coins) || raw.coins < 0 || !raw.skills || typeof raw.skills !== "object" || Array.isArray(raw.skills)) return null;
-  const legacy = raw.balanceVersion === undefined, preFaces = raw.balanceVersion !== CONFIG.balanceVersion;
+  const legacy = raw.balanceVersion === undefined, preFaces = legacy || [1, 2].includes(raw.balanceVersion);
   const prePrestige = raw.version === 3;
   const crystals = prePrestige ? 0 : raw.crystals, prestigeCount = prePrestige ? 0 : raw.prestigeCount;
   if (![crystals, prestigeCount].every(value => Number.isSafeInteger(value) && value >= 0) || (!prestigeCount && crystals)) return null;
@@ -197,6 +197,8 @@ function validateSave(raw) {
     Object.hasOwn(artifactsById, id) && Number.isInteger(level) && level >= 1 && level <= artifactsById[id].max)) return null;
   const pendingArtifact = raw.pendingArtifact === undefined ? null : raw.pendingArtifact, unseenArtifacts = raw.unseenArtifacts === undefined ? false : raw.unseenArtifacts;
   if ((pendingArtifact !== null && (typeof pendingArtifact !== "string" || !Object.hasOwn(artifactsById, pendingArtifact))) || typeof unseenArtifacts !== "boolean") return null;
+  const { artifactDust = 0, dustBreaks = 0 } = raw;
+  if (!Number.isSafeInteger(artifactDust) || artifactDust < 0 || !Number.isInteger(dustBreaks) || dustBreaks < 0 || dustBreaks >= CONFIG.artifactDust.breaksPerDust) return null;
   const cuts = raw.cuts === undefined ? 0 : raw.cuts, perfectCuts = raw.perfectCuts === undefined ? 0 : raw.perfectCuts;
   if (!Number.isSafeInteger(cuts) || cuts < 0 || !Number.isSafeInteger(perfectCuts) || perfectCuts < 0 || perfectCuts > cuts) return null;
   const museum = raw.museum === undefined ? [] : raw.museum;
@@ -210,7 +212,7 @@ function validateSave(raw) {
     if (!prestigeCount || !Number.isInteger(museumCarry.count) || museumCarry.count < 1 || museumCarry.count > museum.length || !Number.isFinite(museumCarry.bonus)) return null;
     const exhibits = museum.slice(0, museumCarry.count), { appraiser, patron } = CONFIG.skills;
     const maxPerType = Math.max(CONFIG.legacyBalance.museumPerTypeMax, appraiser.effects.museumPerType * appraiser.max);
-    if (museumCarry.bonus < exhibitBonus(exhibits, 0, 0) || museumCarry.bonus > exhibitBonus(exhibits, maxPerType, patron.effects.museumBoost * patron.max) + 1e-10) return null;
+    if (museumCarry.bonus < Math.min(CONFIG.museumCollectionCap, exhibitBonus(exhibits, 0, 0)) || museumCarry.bonus > exhibitBonus(exhibits, maxPerType, patron.effects.museumBoost * patron.max) + 1e-10) return null;
   }
   const validSpecimen = stone => validStone(stone, workshop.jewelerTaste);
   if (!Array.isArray(raw.showcase) || raw.showcase.length > CONFIG.minerals.length || !raw.showcase.every(validSpecimen) || new Set(raw.showcase.map(stone => stone.type)).size !== raw.showcase.length || (raw.best !== null && !validSpecimen(raw.best))) return null;
@@ -230,9 +232,10 @@ function validateSave(raw) {
   const breakCounts = Object.values(zaboiBreaks);
   if (!breakCounts.every(count => Number.isSafeInteger(count) && count >= 0) || breakCounts.reduce((sum, count) => sum + count, 0) !== raw.totalBreaks) return null;
   if (typeof raw.autoSell !== "boolean" || (raw.autoSell && !restoredStats.autoSellUnlocked)) return null;
-  const savedRock = raw.rock, savedHits = legacy ? legacyRockHits(raw.depth) : preFaces ? raw.depth === 1 ? 4 : Math.min(30, 4 + raw.depth) : restoredStats.maxHits;
+  const savedRock = raw.rock, savedHits = legacy ? legacyRockHits(raw.depth) : preFaces ? raw.depth === 1 ? 4 : Math.min(30, 4 + raw.depth)
+    : raw.balanceVersion === 3 ? rockHitsFor(zaboi, restoredStats.permanent.sharpPick, 1) : restoredStats.maxHits;
   if (!savedRock || !Number.isInteger(savedRock.hp) || savedRock.hp < 0 || savedRock.hp > savedHits || !Number.isInteger(savedRock.seed) || savedRock.seed < 0 || savedRock.seed > 4294967295 || savedRock.crackStage !== crackStageFor(savedRock.hp, savedHits)) return null;
-  const hp = preFaces ? Math.ceil(savedRock.hp * restoredStats.maxHits / savedHits) : savedRock.hp;
+  const hp = Math.ceil(savedRock.hp * restoredStats.maxHits / savedHits);
   const rock = { hp, seed: savedRock.seed, crackStage: crackStageFor(hp, restoredStats.maxHits) };
   if (pendingArtifact && rock.hp !== 0) return null;
   const finds = raw.finds;
@@ -249,7 +252,7 @@ function validateSave(raw) {
   if (raw.stats?.artifactsFound === undefined) lifetime.artifactsFound = totalArtifactLevels;
   if (raw.stats?.artifactCount === undefined) lifetime.artifactCount = artifactLevels.length;
   if (raw.stats?.maxArtifactLevel === undefined) lifetime.maxArtifactLevel = Math.max(0, ...artifactLevels);
-  if (lifetime.artifactsFound < totalArtifactLevels || lifetime.artifactCount !== artifactLevels.length || lifetime.maxArtifactLevel !== Math.max(0, ...artifactLevels)
+  if (lifetime.artifactsFound < artifactLevels.length || lifetime.artifactCount !== artifactLevels.length || lifetime.maxArtifactLevel !== Math.max(0, ...artifactLevels)
     || lifetime.artifactBreaks > raw.totalBreaks || lifetime.echoHits >= (restoredStats.echoEvery || 1)) return null;
   const achievementIds = raw.achievements instanceof Set ? [...raw.achievements] : raw.achievements === undefined ? [] : raw.achievements;
   const unseenAchievements = raw.unseenAchievements === undefined ? false : raw.unseenAchievements;
@@ -288,7 +291,7 @@ function validateSave(raw) {
     showcase: raw.showcase.map(copyStone), autoSell: raw.autoSell, autoSellFilter: validateAutoSellFilter(raw.autoSellFilter), best: raw.best ? copyStone(raw.best) : null,
     finds: finds ? { stones: finds.stones.map(copyStone), index: finds.index } : null, cuts, perfectCuts,
     museum: [...museum], museumRecords: { ...museumRecords }, museumMilestones: [...museumMilestones], museumCarry: museumCarry && { count: museumCarry.count, bonus: museumCarry.bonus },
-    artifacts: { ...artifacts }, pendingArtifact, unseenArtifacts,
+    artifacts: { ...artifacts }, pendingArtifact, unseenArtifacts, artifactDust, dustBreaks,
     stats: lifetime, achievements: new Set(achievementIds), unseenAchievements, audio: validateAudioSettings(raw.audio)
   };
 }
@@ -347,10 +350,16 @@ function migrateLegacySave(raw) {
   // При одноразовой продаже старого инвентаря сохраняем курс до ребаланса.
   const current = recomputeStats(restored), { steel, hammer } = restored.skills;
   const currentTool = 1 + CONFIG.skills.steel.effects.sale * steel + CONFIG.skills.hammer.effects.sale * hammer;
-  const multiplier = current.saleMultiplier / (currentTool * (1 + current.depthBonus)) * (1 + 0.25 * steel + 0.2 * hammer) * (1 + current.depthBonus / 0.8) * 2;
+  const depthMultiplier = current.depthPart - current.depthBonus;
+  const multiplier = current.saleMultiplier / (currentTool * current.depthPart) * depthMultiplier * (1 + 0.25 * steel + 0.2 * hammer) * (1 + current.depthBonus / 0.8) * 2;
+  const oldStonePrice = stone => {
+    const pricePerGram = CONFIG.legacyBalance.prices[stone.type];
+    return stonePrice(stone, multiplier, 0, pricePerGram === undefined ? undefined : { pricePerGram });
+  };
   for (const stone of raw.inventory) {
-    creditCoins(stonePrice(stone, multiplier, 0), restored);
-    if (!restored.best || stonePrice(stone, multiplier, 0) > stonePrice(restored.best, multiplier, 0) || (stonePrice(stone, multiplier, 0) === stonePrice(restored.best, multiplier, 0) && stone.weight > restored.best.weight)) {
+    const value = oldStonePrice(stone), best = restored.best ? oldStonePrice(restored.best) : 0;
+    creditCoins(value, restored);
+    if (value > best || (value === best && stone.weight > restored.best.weight)) {
       restored.best = copyStone(stone);
     }
   }

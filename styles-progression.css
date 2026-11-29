@@ -56,7 +56,7 @@
     .skill-sheet-layer.is-open, .skill-sheet-layer.is-closing { visibility: visible; pointer-events: auto; }
     .skill-shade { position: absolute; inset: 0; background: #02060b80; opacity: 0; }
     .skill-sheet-layer.is-open .skill-shade { opacity: 1; }
-    .skill-sheet { position: relative; width: min(520px, 100%); max-height: calc(100% - max(84px, env(safe-area-inset-top))); padding: 0 18px max(20px, env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; touch-action: none; border: 1px solid #8ca4c940; border-bottom: 0; border-radius: 24px 24px 0 0; background: radial-gradient(ellipse at 20% 0%, color-mix(in srgb, var(--branch) 9%, transparent), transparent 65%), #0b1320; box-shadow: 0 -12px 50px #0008; transform: translateY(100%); }
+    .skill-sheet { position: relative; width: min(520px, 100%); max-height: calc(100% - max(84px, env(safe-area-inset-top))); padding: 0 18px max(20px, env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; border: 1px solid #8ca4c940; border-bottom: 0; border-radius: 24px 24px 0 0; background: radial-gradient(ellipse at 20% 0%, color-mix(in srgb, var(--branch) 9%, transparent), transparent 65%), #0b1320; box-shadow: 0 -12px 50px #0008; transform: translateY(100%); }
     .skill-sheet-layer.is-open .skill-sheet { transform: none; }
     .skill-handle { display: grid; place-items: center; height: 28px; cursor: grab; touch-action: none; }
     .skill-handle span { width: 36px; height: 4px; border-radius: 4px; background: #52637a; }

@@ -16,6 +16,7 @@
       debugNodes: document.getElementById("debug-nodes"), debugDepth: document.getElementById("debug-depth"), debugZaboi: document.getElementById("debug-zaboi"), debugEta: document.getElementById("debug-eta"), debugOwned: document.getElementById("debug-owned"),
       debugRun: document.getElementById("debug-run"), debugAssumptions: document.getElementById("debug-assumptions"), debugResult: document.getElementById("debug-result"),
       debugBuild: document.getElementById("debug-build"), debugMode: document.getElementById("debug-mode"), debugSaveTime: document.getElementById("debug-save-time"),
+      debugPlatform: document.getElementById("debug-platform"), debugPlayer: document.getElementById("debug-player"), debugCloud: document.getElementById("debug-cloud"),
       debugFile: document.getElementById("debug-save-file"), debugReport: document.getElementById("debug-report-text"), settingsBuild: document.getElementById("settings-build"),
       showcaseChip: document.getElementById("showcase-chip"), showcaseCount: document.getElementById("showcase-count"), showcaseBonus: document.getElementById("showcase-bonus"),
       museumChip: document.getElementById("museum-chip"), museumCount: document.getElementById("museum-count"), museumBonus: document.getElementById("museum-bonus"),
@@ -80,7 +81,9 @@
     let findGhost = null, hudSnapshot = null, prestigeCollapsing = false;
     let treeConnections = [], treeLineCtx = null, treeLineElapsed = 0.4;
     let lastAutosave = null, storageWarningShown = false, awaySince = null, offlineOpener = null;
-    let saveState = MineStorage.load() ?? newSaveState();
+    const localSave = MineStorage.load(), hadLocal = !!localSave, localSavedAt = localSave?.lastSeen ?? 0;
+    let saveState = localSave ?? newSaveState();
+    let cloudSyncEnabled = false, forceCloudSave = false, cloudReloading = false;
     let stats = recomputeStats();
     let debugSession = newDebugSession();
     let displayedCoins = saveState.coins;
@@ -105,7 +108,8 @@
     const dustRandom = seededRandom(35071);
     const motes = Array.from({ length: 16 }, () => ({ x: dustRandom(), y: dustRandom(), speed: 0.004 + dustRandom() * 0.008, phase: dustRandom() * Math.PI * 2, size: 0.7 + dustRandom(), alpha: 0.10 + dustRandom() * 0.16 }));
 
-    function persistSave(replace = false) {
+    function persistSave(replace = false, forceCloud = false) {
+      if (cloudReloading) return;
       // Не оплачиваем уже прошедшее время повторно после восстановления часов.
       saveState.lastSeen = Math.max(saveState.lastSeen ?? 0, awaySince ?? Date.now());
       if (MineStorage.save(saveState, replace === true)) {
@@ -113,16 +117,74 @@
         if (DEBUG) updateAutosaveTime();
       }
       warnIfStorageUnavailable();
+      forceCloudSave ||= forceCloud;
+      if (cloudSyncEnabled && (forceCloudSave || performance.now() >= firstCloudSaveAt)) {
+        MinePlatform.saveCloud(saveState, forceCloudSave);
+        forceCloudSave = false;
+      }
+    }
+
+    function enableCloudSync() {
+      cloudSyncEnabled = true;
+      if (forceCloudSave) persistSave();
+      else setTimeout(persistSave, Math.max(0, firstCloudSaveAt - performance.now()));
+    }
+
+    function restoreCloudSave(state) {
+      const savedLocally = MineStorage.save(state, true);
+      try {
+        const key = "mine.cloud-reloaded";
+        if (savedLocally && !sessionStorage.getItem(key)) {
+          sessionStorage.setItem(key, "1");
+          cloudReloading = true;
+          location.reload();
+          return;
+        }
+      } catch (_) { cloudReloading = false; }
+      const since = state.lastSeen;
+      applySaveState(state);
+      offerOfflineReward(since);
+      forceCloudSave = false;
+      enableCloudSync();
+    }
+
+    async function initPlatform() {
+      if (!await MinePlatform.init()) return;
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        MinePlatform.ready();
+        MinePlatform.gameplayStart();
+      }));
+      const cloud = await MinePlatform.loadCloud();
+      if (MinePlatform.status.error) return; // После неудачного чтения облако могло остаться новее.
+      if (cloud && !hadLocal) { restoreCloudSave(cloud.state); return; }
+      if (!cloud || cloud.savedAt <= localSavedAt + 5 * 60000) { enableCloudSync(); return; }
+
+      const keepKey = "mine.cloud-keep";
+      try { if (sessionStorage.getItem(keepKey)) { enableCloudSync(); return; } }
+      catch (_) { /* Баннер всё равно можно скрыть до перезагрузки. */ }
+      const banner = document.getElementById("cloud-banner");
+      const [load, keep] = banner.querySelectorAll("button");
+      load.addEventListener("click", () => { banner.hidden = true; restoreCloudSave(cloud.state); });
+      keep.addEventListener("click", () => {
+        banner.hidden = true;
+        try { sessionStorage.setItem(keepKey, "1"); } catch (_) { /* Хранилище сессии недоступно. */ }
+        ui.scene.focus({ preventScroll: true });
+        enableCloudSync();
+      });
+      banner.hidden = false;
     }
 
     function saveDeparture() {
+      MinePlatform.gameplayStop();
       // Фоновые таймеры и pagehide не должны сдвигать начало отсутствия.
       awaySince ??= Date.now();
-      persistSave();
+      persistSave(false, true);
     }
 
     function resumePage() {
-      if (document.hidden || awaySince === null) return;
+      if (document.hidden) return;
+      MinePlatform.gameplayStart();
+      if (awaySince === null) return;
       const since = Math.max(awaySince, saveState.lastSeen ?? 0), now = Date.now();
       awaySince = null;
       if (now - since > CONFIG.offline.hiddenMinMs) offerOfflineReward(since, now);
@@ -154,6 +216,7 @@
       achievementToastQueue.length = 0; activeAchievementToasts.length = 0; ui.achievementToasts.replaceChildren(); achievementToastDelay = 0;
       achievementCategory = CONFIG.achievementCategories[0].id; ui.achievementGrid.replaceChildren();
       saveState = state;
+      forceCloudSave = true;
       applyAudioSettings();
       stats = recomputeStats();
       debugSession = newDebugSession();
@@ -378,6 +441,7 @@
     if (saveState.finds) showNextFind();
     else if (saveState.pendingArtifact) showArtifactFind();
     const startedAt = Date.now();
+    const autosaveMs = 5000, firstCloudSaveAt = performance.now() + autosaveMs;
     offerOfflineReward(saveState.lastSeen, startedAt);
     window.MineTutorial?.refresh();
     if (document.hidden) awaySince = startedAt;
@@ -403,10 +467,7 @@
     document.getElementById("close-tree").addEventListener("overlaypress", closeSkillTree);
     ui.treeScroll.addEventListener("pointerdown", beginTreePointer);
     ui.treeScroll.addEventListener("pointermove", moveTreePointer);
-    ui.treeScroll.addEventListener("pointerup", event => {
-      const skill = treePointers.get(event.pointerId)?.skill;
-      endTreePointer(event, !!skill && document.elementFromPoint(event.clientX, event.clientY)?.closest(".skill-node")?.dataset.skill !== skill);
-    });
+    ui.treeScroll.addEventListener("pointerup", event => endTreePointer(event));
     ui.treeScroll.addEventListener("pointercancel", event => endTreePointer(event, true));
     ui.treeScroll.addEventListener("lostpointercapture", event => endTreePointer(event, true));
     ui.treeNodes.addEventListener("focusin", revealFocusedTreeNode);
@@ -524,7 +585,7 @@
       }
       renderFindStone(); renderScene();
     });
-    setInterval(() => { if (!document.hidden && awaySince === null) persistSave(); }, 5000);
+    setInterval(() => { if (!document.hidden && awaySince === null) persistSave(); }, autosaveMs);
     document.addEventListener("visibilitychange", () => {
       lastTime = null;
       if (document.hidden) { MineAudio.suspend(); clearTreePointers(); if (sheetDrag) endSheetPointer({ pointerId: sheetDrag.id }, true); saveDeparture(); }
@@ -533,6 +594,7 @@
     window.addEventListener("pagehide", saveDeparture);
     window.addEventListener("pageshow", resumePage);
     requestAnimationFrame(frame);
+    initPlatform();
 
     async function registerServiceWorker() {
       if (!HOSTED || !isSecureContext || !("serviceWorker" in navigator)) return;

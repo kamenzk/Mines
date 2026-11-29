@@ -47,11 +47,16 @@
     }
     document.addEventListener("DOMContentLoaded", initUpdateBanner);
 
-    let lockInputUntil = 0, overlayPress = null;
+    let overlayPress = null, suppressClick = false, lastCloseAt = -Infinity, pointerDownAfterClose = false;
 
     function lockOverlayInput() {
-      lockInputUntil = performance.now() + 350;
+      suppressClick = true;
       overlayPress = null;
+    }
+
+    function noteOverlayClosed() {
+      lastCloseAt = performance.now();
+      pointerDownAfterClose = false;
     }
 
     function overlayPressTarget(el) {
@@ -59,17 +64,22 @@
     }
 
     function handleOverlayInput(event) {
-      const { type, target, pointerId } = event;
-      const overlay = type !== "pointermove" && type !== "pointercancel" && target.closest?.(".overlay");
-      if (overlay && performance.now() < lockInputUntil) {
-        event.preventDefault(); event.stopImmediatePropagation(); return;
+      const { type, target, pointerId, clientX: x, clientY: y } = event;
+      if (type === "click" && ((!pointerDownAfterClose && performance.now() - lastCloseAt < 600) || suppressClick)) {
+        suppressClick = false;
+        // Нативная активация с клавиатуры не продолжает жест указателя.
+        if (!event.isTrusted || event.detail || event.pointerType) {
+          event.preventDefault(); event.stopImmediatePropagation(); return;
+        }
       }
-      const button = overlay && overlayPressTarget(target);
-      if (type === "pointerdown") {
-        if (event.isPrimary && event.button === 0) overlayPress = button && !button.matches(":disabled, .skill-node") ? { button, pointerId } : null;
-        return;
-      }
-      if (type === "click") {
+      if (type === "pointerdown" || type === "click") {
+        const button = target.closest?.(".overlay") && overlayPressTarget(target);
+        if (type === "pointerdown") {
+          suppressClick = false;
+          pointerDownAfterClose = true;
+          if (event.isPrimary && event.button === 0) overlayPress = button && !button.matches(":disabled, .skill-node") ? { button, pointerId, x, y } : null;
+          return;
+        }
         if (!button || button.matches(".skill-node")) return;
         event.preventDefault(); event.stopImmediatePropagation();
         // Keyboard and assistive tech still activate native buttons via click.
@@ -77,12 +87,10 @@
         return;
       }
       if (!overlayPress || overlayPress.pointerId !== pointerId) return;
-      const pressed = overlayPress.button;
-      // Touch can capture the original target even after the finger leaves it.
-      const inside = type !== "pointercancel" && overlayPressTarget(document.elementFromPoint(event.clientX, event.clientY)) === pressed;
-      if (type === "pointermove" && inside) return;
+      const { button, x: startX, y: startY } = overlayPress;
+      if (type === "pointermove" && Math.hypot(x - startX, y - startY) <= 12) return;
       overlayPress = null;
-      if (type === "pointerup" && inside && !pressed.matches(":disabled") && !pressed.closest("[inert]")) pressed.dispatchEvent(new Event("overlaypress", { bubbles: true }));
+      if (type === "pointerup" && button.isConnected && !button.matches(":disabled") && !button.closest("[inert]")) button.dispatchEvent(new Event("overlaypress", { bubbles: true }));
     }
 
     function cancelVisual(el) {
@@ -197,6 +205,7 @@
 
     function closeScreen(el, fast = false) {
       if (el.hidden && !el.classList.contains("is-closing")) return;
+      noteOverlayClosed();
       if (el === ui.treeOverlay) { closeSkillSheet(true, false); clearTreePointers(); treeTween = null; }
       const panel = el.firstElementChild, style = getComputedStyle(panel);
       const start = { opacity: style.opacity, transform: style.transform };
@@ -385,7 +394,7 @@
       updatePrestigeUI();
       for (const button of ui.zaboiPicker.children) {
         const id = button.dataset.zaboi, face = CONFIG.zaboi[id], locked = !zaboiUnlocked(id, saveState.skills);
-        const price = "×" + effectFormatter.format(face.price), hits = rockHitsFor(id, stats.permanent.sharpPick);
+        const price = "×" + effectFormatter.format(face.price), hits = rockHitsFor(id, stats.permanent.sharpPick, saveState.depth);
         button.setAttribute("aria-pressed", String(id === saveState.zaboi));
         button.setAttribute("aria-disabled", String(locked));
         button.title = locked ? zaboiLockHint(face) : `${hits} прочности · цена ${price} · вес ×${effectFormatter.format(face.weight)}`;
