@@ -38,17 +38,18 @@
       const file = ui.debugFile.files[0]; ui.debugFile.value = "";
       if (!file) return;
       if (file.size > 1024 * 1024) {
-        showToast("Импорт не выполнен: файл больше 1 МБ.", "", true); return;
+        showToast(() => t("save.fileTooBig"), "", true); return;
       }
       let text;
       try { text = await file.text(); }
-      catch (_) { showToast("Импорт не выполнен: не удалось прочитать файл.", "", true); return; }
+      catch (_) { showToast(() => t("save.unreadable"), "", true); return; }
       const { data, error } = decodeSave(text);
-      if (!data) { showToast("Импорт не выполнен: " + error, "", true); return; }
-      if (!confirm("Заменить текущий прогресс данными из файла?")) return;
+      if (!data) { showToast(() => t("save.importError", { error: t(error) }), "", true); return; }
+      if (!confirm(t("save.confirmImport"))) return;
       applySaveState(data);
       persistSave(true);
-      showToast(MineStorage.hasStorage() ? "Сохранение загружено" : "Сохранение загружено только в память", "", true);
+      const key = MineStorage.hasStorage() ? "save.imported" : "save.importedInMemory";
+      showToast(() => t(key), "", true);
     }
 
     function makeReport() {

@@ -96,6 +96,8 @@
     .settings-overlay { align-items: flex-start; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
     .settings-panel { flex: none; width: min(420px, 100%); margin-block: auto; padding: 16px; border: 1px solid #8ca4c944; border-radius: 18px; background: radial-gradient(ellipse at top, #152235, #0a111c 75%); box-shadow: 0 24px 70px #000b; }
     .settings-panel .museum-head { align-items: center; }
+    .settings-language { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; font-size: 12px; }
+    .settings-language select { min-width: 0; max-width: 100%; min-height: 44px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: #111c2c; color: var(--text); font: inherit; }
     .settings-saves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     #full-reset { grid-column: 1 / -1; border-color: #ff708b77; color: #ffa5b6; }
     #settings-build { min-height: 44px; padding: 4px 0; border: 0; background: none; color: #8b99af; font-size: 11px; }
@@ -163,6 +165,18 @@
     .workshop-buy span { display: block; margin-top: 3px; color: #ffe093; }
     .workshop-buy:disabled { border-color: #b99aff29; background: #181522; color: #aba0be; }
     .workshop-buy:disabled span { color: #b5a383; }
+    .expedition-panel { position: relative; overflow: hidden; }
+    .expedition-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; opacity: .65; transition: opacity var(--dur-fast) var(--ease-out); }
+    .expedition-overlay.is-running .expedition-canvas { opacity: 1; }
+    .expedition-overlay.is-running .museum-head p { display: none; }
+    .expedition-content { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; gap: 12px; min-height: 0; width: min(100%, 520px); margin: 0 auto; overflow-y: auto; overscroll-behavior: contain; text-shadow: 0 1px 6px #000; }
+    .expedition-content button:focus-visible { outline-offset: -4px; }
+    .expedition-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .expedition-stats p { margin: 0; padding: 9px 5px; border: 1px solid #b99aff61; border-radius: 10px; background: #21182dd9; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    #expedition-status { min-height: 2.5em; margin: 0; color: #d9c7ea; font-size: 13px; }
+    .expedition-actions { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
+    #expedition-tap { min-height: clamp(72px, 13vh, 108px); font-size: 19px; letter-spacing: .12em; touch-action: manipulation; }
+    #expedition-tap:active { scale: 1; transform: scale(.97); }
     .prestige-panel { overflow-y: auto; overscroll-behavior: contain; }
     .prestige-content { width: min(680px, 100%); flex: none; margin: auto; }
     .prestige-content .eyebrow { margin-bottom: 5px; color: #d0a7ff; }
@@ -183,7 +197,7 @@
     #prestige-collapse p { z-index: 1; align-self: end; margin-bottom: max(18px, 12vh); color: #ffe093; font-size: 12px; font-weight: 700; letter-spacing: 0.13em; text-align: center; }
     #prestige-shards { position: absolute; inset: 0; pointer-events: none; }
     .prestige-shard { position: absolute; top: 44%; left: 50%; width: 45px; height: 48px; margin: -24px -22px; opacity: 0; clip-path: polygon(0 20%, 72% 0, 100% 75%, 36% 100%); background: linear-gradient(135deg, #fff8, transparent 45%), var(--shard); }
-    body:has(:is(.workshop-overlay, .prestige-overlay):is(.is-open, .is-closing)) :is(.progress-banner, #toast) { visibility: hidden; }
+    body:has(:is(.workshop-overlay, .prestige-overlay, .expedition-overlay):is(.is-open, .is-closing)) :is(.progress-banner, #toast) { visibility: hidden; }
     @media (hover: hover) {
       button:not(:disabled, [aria-disabled="true"]):hover::after { opacity: 0.45; }
       .tree-overlay.is-open .skill-node:not(.locked):hover .node-glow { opacity: 0.3; animation: none; }
@@ -217,11 +231,11 @@
       .artifact-card { padding-inline: 10px; }
       .artifact-card h3 { font-size: 13px; }
       .artifact-card-value { font-size: 14px; }
-      .dock { gap: 6px; }
-      #open-tree, #open-museum, #open-achievements { font-size: 9px; letter-spacing: 0.04em; }
+      .dock { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+      #open-tree, #open-museum, #open-achievements, #open-expedition { font-size: 9px; letter-spacing: 0.04em; }
       #open-achievements { flex-direction: column; gap: 3px; padding-block: 5px; }
       #open-artifacts { font-size: 8px; }
-      .dock:has(#open-workshop:not([hidden])) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .dock:has(#open-workshop:not([hidden])) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
       .prestige-lists, .prestige-content .prestige-routes { grid-template-columns: 1fr; }
       .achievement-heading h2 { font-size: clamp(16px, 4.5vw, 20px); }
       .achievement-categories { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -249,5 +263,6 @@
       :root { --dur-in: 0.01ms; --dur-out: 0.01ms; --dur-fast: 0.01ms; --ease-spring: linear; }
       *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; transition-delay: 0ms !important; }
       button:not(:disabled):active { scale: 1; }
+      #expedition-tap:active { transform: none; }
       .tree-hub::after, .node-glow { animation: none !important; }
     }

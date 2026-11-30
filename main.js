@@ -12,6 +12,7 @@
       workshopGrid: document.getElementById("workshop-grid"), workshopWallet: document.getElementById("workshop-wallet"), closeWorkshop: document.getElementById("close-workshop"),
       sound: document.getElementById("sound-toggle"), soundVolume: document.getElementById("sound-volume"), soundLevel: document.getElementById("sound-level"), music: document.getElementById("music-toggle"),
       settingsOverlay: document.getElementById("settings-overlay"), openSettings: document.getElementById("open-settings"), closeSettings: document.getElementById("close-settings"),
+      language: document.getElementById("settings-language"),
       debugPanel: document.getElementById("balance-debug"), debugCoins: document.getElementById("debug-coins"), debugStones: document.getElementById("debug-stones"), debugPrice: document.getElementById("debug-price"),
       debugNodes: document.getElementById("debug-nodes"), debugDepth: document.getElementById("debug-depth"), debugZaboi: document.getElementById("debug-zaboi"), debugEta: document.getElementById("debug-eta"), debugOwned: document.getElementById("debug-owned"),
       debugRun: document.getElementById("debug-run"), debugAssumptions: document.getElementById("debug-assumptions"), debugResult: document.getElementById("debug-result"),
@@ -83,6 +84,7 @@
     let lastAutosave = null, storageWarningShown = false, awaySince = null, offlineOpener = null;
     const localSave = MineStorage.load(), hadLocal = !!localSave, localSavedAt = localSave?.lastSeen ?? 0;
     let saveState = localSave ?? newSaveState();
+    if (syncLanguagePreference()) localizePage();
     let cloudSyncEnabled = false, forceCloudSave = false, cloudReloading = false;
     let stats = recomputeStats();
     let debugSession = newDebugSession();
@@ -148,8 +150,53 @@
       enableCloudSync();
     }
 
+    function syncLanguagePreference() {
+      ui.language.value = saveState.settings.lang;
+      return setMineLanguage(saveState.settings.lang, MinePlatform.lang);
+    }
+
+    function refreshGameLocale() {
+      localizePage(); refreshMessages();
+      for (const button of ui.zaboiPicker.children) {
+        button.querySelector(".face-name").lastChild.data = CONFIG.zaboi[button.dataset.zaboi].name;
+      }
+      updateCoinDisplay(); updateControls(); updateBestDisplay();
+      window.MineExpedition?.render();
+      for (const [screen, selector, render] of [
+        [ui.settingsOverlay, ".settings-autosell input", renderAutoSellSettings],
+        [ui.showcaseOverlay, ".showcase-sell", renderShowcase],
+        [ui.artifactsOverlay, "[data-upgrade-artifact]", renderArtifacts],
+        [ui.workshopOverlay, "[data-workshop]", renderWorkshop]
+      ]) {
+        if (screen.hidden) continue;
+        const controls = [...screen.querySelectorAll(selector)];
+        const focus = controls.indexOf(document.activeElement), opener = controls.indexOf(offlineOpener);
+        render();
+        if (focus >= 0 || opener >= 0) {
+          const replacements = screen.querySelectorAll(selector);
+          if (focus >= 0) replacements[focus]?.focus({ preventScroll: true });
+          if (opener >= 0) offlineOpener = replacements[opener];
+        }
+      }
+      if (!ui.museumOverlay.hidden) renderMuseum();
+      if (!ui.achievementsOverlay.hidden) renderAchievements();
+      if (findGhost) { cancelVisual(findGhost); findGhost.remove(); findGhost = null; }
+      if (find) { renderFindDetails(find.stone, find.cutSpeed); renderFindPanel(false); }
+      refreshArtifactFind?.();
+      if (!ui.offlineOverlay.hidden) {
+        const reward = calculateOfflineReward(saveState, stats);
+        if (reward) renderOfflineReward(reward);
+      }
+      // Closing panels may only have a snapshot in the old language left.
+      for (const screen of screens) if (screen.hidden && screen.classList.contains("is-closing")) visualMotions.get(screen.firstElementChild)?.finish();
+      if (ui.skillLayer.classList.contains("is-closing")) visualMotions.get(ui.skillSheet)?.finish();
+      activeAchievementToasts.forEach(({ el, entry }) => renderAchievementToast(el, entry));
+      positionAchievementToasts(); window.MineTutorial?.refresh();
+    }
+
     async function initPlatform() {
       if (!await MinePlatform.init()) return;
+      if (syncLanguagePreference()) refreshGameLocale();
       requestAnimationFrame(() => requestAnimationFrame(() => {
         MinePlatform.ready();
         MinePlatform.gameplayStart();
@@ -192,12 +239,12 @@
     }
 
     function resetProgress() {
-      if (!confirm("Удалить весь прогресс и вернуть настройки по умолчанию? Коллекции, достижения, кристаллы и мастерская будут сброшены без награды. Это нельзя отменить.")) return;
+      if (!confirm(t("settings.confirmReset"))) return;
       MineStorage.clear(); lastAutosave = null;
       applySaveState(newSaveState());
       persistSave();
       ui.scene.focus({ preventScroll: true });
-      showToast("Новая смена. Начни с первого удара.");
+      showToast(() => t("settings.resetDone"));
     }
 
     function applySaveState(state, keepScreen = null) {
@@ -208,6 +255,7 @@
       document.querySelectorAll(".offline-coin").forEach(el => el.remove()); offlineOpener = null;
       findGhost?.remove(); findGhost = null;
       ui.stage.querySelectorAll(".tap-ripple").forEach(el => el.remove());
+      window.MineExpedition?.reset();
       screens.forEach(el => { if (el !== keepScreen) closeScreen(el); });
       if (keepScreen !== ui.prestigeOverlay && prestigeCollapsing) {
         prestigeCollapsing = false; ui.prestigeShards.replaceChildren();
@@ -216,6 +264,7 @@
       achievementToastQueue.length = 0; activeAchievementToasts.length = 0; ui.achievementToasts.replaceChildren(); achievementToastDelay = 0;
       achievementCategory = CONFIG.achievementCategories[0].id; ui.achievementGrid.replaceChildren();
       saveState = state;
+      const localeChanged = syncLanguagePreference();
       forceCloudSave = true;
       applyAudioSettings();
       stats = recomputeStats();
@@ -235,7 +284,8 @@
       if (saveState.finds) showNextFind();
       else if (saveState.pendingArtifact) showArtifactFind();
       offerOfflineReward();
-      window.MineTutorial?.refresh();
+      if (localeChanged) refreshGameLocale();
+      else window.MineTutorial?.refresh();
       if (DEBUG) { updateAutosaveTime(); updateBalanceDebug(); }
     }
     function update(dt) {
@@ -376,6 +426,14 @@
       saveState.audio.music = ui.music.checked;
       applyAudioSettings(); persistSave();
     });
+    ui.language.addEventListener("change", () => {
+      saveState.settings.lang = ui.language.value;
+      if (syncLanguagePreference()) refreshGameLocale();
+      persistSave(false, true);
+    });
+    window.addEventListener("languagechange", () => {
+      if (syncLanguagePreference()) refreshGameLocale();
+    });
     function playUIAction(event) {
       if (event.target.closest?.("button:not(:disabled, [data-action-sound], .skill-node), summary")) MineAudio.play("ui");
     }
@@ -412,8 +470,8 @@
     });
     document.getElementById("debug-prestige").addEventListener("overlaypress", () => {
       if (!DEBUG || ui.settingsOverlay.hidden || ui.settingsOverlay.inert) return;
-      const { coins, depth } = CONFIG.prestige;
-      saveState.runStats.coins = Math.max(saveState.runStats.coins, coins);
+      const { coinThreshold, depth } = CONFIG.prestige;
+      saveState.runStats.coins = Math.max(saveState.runStats.coins, coinThreshold);
       saveState.runStats.maxDepth = Math.max(saveState.runStats.maxDepth, depth);
       updatePrestigeUI(); persistSave();
       ui.debugPanel.open = false;
@@ -422,7 +480,7 @@
     });
     ui.offlineClaim.addEventListener("overlaypress", collectOfflineReward);
     let buildTaps = 0;
-    ui.settingsBuild.textContent = `Версия ${VERSION} · ${BUILD_DATE}`;
+    setMessage(ui.settingsBuild, () => t("settings.build", { version: VERSION, date: BUILD_DATE }));
     ui.settingsBuild.addEventListener("overlaypress", () => {
       if (++buildTaps === 5) { buildTaps = 0; enableDebug(true); }
     });
@@ -431,7 +489,8 @@
     renderSkillTree();
     renderZaboiPicker();
     ui.museumProgress.setAttribute("aria-valuemax", CONFIG.minerals.length);
-    ui.museumMilestones.innerHTML = CONFIG.museumMilestones.map(milestone => `<span data-count="${milestone.count}" style="left:${100 * milestone.count / CONFIG.minerals.length}%"><b>${milestone.count}</b><small>${museumMilestoneEffect(milestone)}</small></span>`).join("");
+    ui.museumMilestones.innerHTML = CONFIG.museumMilestones.map(milestone => `<span data-count="${milestone.count}" style="left:${100 * milestone.count / CONFIG.minerals.length}%"><b>${milestone.count}</b><small></small></span>`).join("");
+    CONFIG.museumMilestones.forEach((milestone, index) => setMessage(ui.museumMilestones.children[index].lastElementChild, () => museumMilestoneEffect(milestone)));
     checkAchievements();
     updateControls();
     renderShowcase();
@@ -446,7 +505,7 @@
     window.MineTutorial?.refresh();
     if (document.hidden) awaySince = startedAt;
     persistSave();
-    if (MineStorage.blocked && MineStorage.hasStorage()) showToast("Сейв не прочитан. Оригинал защищён до импорта или сброса.");
+    if (MineStorage.blocked && MineStorage.hasStorage()) showToast(() => t("save.blocked"));
 
     ui.scene.addEventListener("pointerdown", event => {
       if (!event.isPrimary || event.button !== 0) return;
@@ -537,7 +596,7 @@
       if (!modal) return;
       if ((modal === ui.offlineOverlay || modal === ui.prestigeOverlay || find || !ui.artifactFindOverlay.hidden) && event.repeat && (event.key === " " || event.key === "Enter")) { event.preventDefault(); return; }
       if (event.key === "Tab") {
-        const controls = [...modal.querySelectorAll("button:not(:disabled), input:not(:disabled), summary, textarea"),
+        const controls = [...modal.querySelectorAll("button:not(:disabled), input:not(:disabled), select:not(:disabled), summary, textarea"),
           ...document.querySelectorAll(".tutorial-bubble:not([hidden]) button:not([hidden])")]
           .filter(el => el.getClientRects().length > 0 && !el.closest("[inert], details:not([open]) > :not(summary)"));
         if (!controls.length) { event.preventDefault(); return; }

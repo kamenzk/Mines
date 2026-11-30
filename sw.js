@@ -1,16 +1,16 @@
 "use strict";
 
-const CACHE = "mine-v15";
+const CACHE = "mine-v21";
 const SCOPE = self.registration.scope;
 const INDEX = new URL("./index.html", SCOPE);
 const VERSION_PATH = new URL("./version.json", SCOPE).pathname;
 const ROOT = new URL(SCOPE).pathname;
 const SHELL = [
   "./index.html", "./styles.css", "./styles-progression.css",
-  "./bootstrap.js", "./platform.js", "./storage.js", "./audio.js", "./config.js",
+  "./bootstrap.js", "./i18n.js", "./platform.js", "./storage.js", "./audio.js", "./config.js",
   "./render.js", "./game.js", "./skills.js", "./meta.js",
   "./ui.js", "./tutorial.js", "./ui-debug.js", "./self-check-progression.js",
-  "./self-check.js", "./main.js", "./sw.js", "./manifest.webmanifest"
+  "./self-check.js", "./main.js", "./expedition.js", "./sw.js", "./manifest.webmanifest"
 ];
 const ICONS = ["./icon-192.png", "./icon-512.png"];
 const freshRequest = path => new Request(new URL(path, SCOPE), { cache: "reload" });

@@ -9,16 +9,16 @@ function serializeSave(state = saveState, indent) {
 function decodeSave(text) {
   let raw;
   try { raw = JSON.parse(text); }
-  catch (_) { return { error: "Файл не содержит корректный JSON." }; }
-  if (!raw || !Number.isInteger(raw.version)) return { error: "Это не сохранение «Шахты»." };
+  catch (_) { return { error: "save.badJson" }; }
+  if (!raw || !Number.isInteger(raw.version)) return { error: "save.notAMineSave" };
   if (![1, 2, 3, SAVE_VERSION].includes(raw.version) || !supportedBalance(raw.balanceVersion)) {
-    return { error: "Версия сохранения не поддерживается этой сборкой." };
+    return { error: "save.unsupportedVersion" };
   }
   try {
     const data = validateSave(raw);
     if (data) return { raw, data };
   } catch (_) { /* У повреждённого сейва могут быть произвольные поля. */ }
-  return { error: "Структура сохранения повреждена или не относится к «Шахте»." };
+  return { error: "save.invalidStructure" };
 }
 
 function supportedBalance(version) {
@@ -169,6 +169,13 @@ function validateSave(raw) {
   const prePrestige = raw.version === 3;
   const crystals = prePrestige ? 0 : raw.crystals, prestigeCount = prePrestige ? 0 : raw.prestigeCount;
   if (![crystals, prestigeCount].every(value => Number.isSafeInteger(value) && value >= 0) || (!prestigeCount && crystals)) return null;
+  const expedition = raw.expedition === undefined ? { day: "", best: 0 } : raw.expedition;
+  if (!expedition || typeof expedition !== "object" || Array.isArray(expedition)
+    || !Number.isSafeInteger(expedition.best) || expedition.best < 0 || typeof expedition.day !== "string") return null;
+  if (expedition.day) {
+    const date = new Date(`${expedition.day}T00:00:00Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(expedition.day) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== expedition.day) return null;
+  }
   const workshopNodes = Object.entries(CONFIG.workshop), savedWorkshop = raw.workshop;
   if (!prePrestige && (!savedWorkshop || typeof savedWorkshop !== "object" || Array.isArray(savedWorkshop)
     || Object.keys(savedWorkshop).length !== workshopNodes.length)) return null;
@@ -176,7 +183,7 @@ function validateSave(raw) {
   if (!workshopNodes.every(([id, node]) => Number.isInteger(workshop[id]) && workshop[id] >= 0 && workshop[id] <= (prestigeCount ? node.max : 0))) return null;
   const treeHintSeen = raw.treeHintSeen === undefined ? false : raw.treeHintSeen;
   if (!supportedBalance(raw.balanceVersion) || typeof treeHintSeen !== "boolean") return null;
-  const savedSkills = Object.fromEntries(Object.entries(CONFIG.skills).map(([id, config]) => [id, raw.skills[id] === undefined && (id === "nightShift" || id === "abyss" || ["jeweler", "collector", "zaboi"].includes(config.branch)) ? 0 : raw.skills[id]]));
+  const savedSkills = Object.fromEntries(Object.entries(CONFIG.skills).map(([id, config]) => [id, raw.skills[id] === undefined && (["nightShift", "abyss", "master", "deepVein", "foreman"].includes(id) || ["jeweler", "collector", "zaboi"].includes(config.branch)) ? 0 : raw.skills[id]]));
   for (const [id, config] of Object.entries(CONFIG.skills)) {
     const old = CONFIG.legacyBalance.skills[id], v1 = CONFIG.legacyBalance.v1.skills[id];
     const level = savedSkills[id], max = legacy ? old ? old.max ?? previousSkillMax(id) : 0
@@ -284,7 +291,7 @@ function validateSave(raw) {
   return {
     version: SAVE_VERSION, balanceVersion: CONFIG.balanceVersion, treeHintSeen, coins: raw.coins, tutorial,
     crystals, prestigeCount, workshop, runStats: { coins: runStats.coins, maxDepth: runStats.maxDepth }, runBreaks, pendingAchievementCoins, legacyEconomyBonus,
-    lastSeen, offlineMs, saleHistory,
+    lastSeen, offlineMs, saleHistory, expedition: { day: expedition.day, best: expedition.best },
     skills, zaboi, zaboiBreaks,
     depth, depthBreaks: raw.depthBreaks, totalBreaks: raw.totalBreaks, epicBreaks: raw.epicBreaks, veinBreaks: raw.veinBreaks,
     rock: { hp: rock.hp, seed: rock.seed, crackStage: rock.crackStage },
@@ -292,7 +299,8 @@ function validateSave(raw) {
     finds: finds ? { stones: finds.stones.map(copyStone), index: finds.index } : null, cuts, perfectCuts,
     museum: [...museum], museumRecords: { ...museumRecords }, museumMilestones: [...museumMilestones], museumCarry: museumCarry && { count: museumCarry.count, bonus: museumCarry.bonus },
     artifacts: { ...artifacts }, pendingArtifact, unseenArtifacts, artifactDust, dustBreaks,
-    stats: lifetime, achievements: new Set(achievementIds), unseenAchievements, audio: validateAudioSettings(raw.audio)
+     stats: lifetime, achievements: new Set(achievementIds), unseenAchievements, audio: validateAudioSettings(raw.audio),
+     settings: { lang: ["ru", "en"].includes(raw.settings?.lang) ? raw.settings.lang : "auto" }
   };
 }
 

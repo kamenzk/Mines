@@ -103,7 +103,9 @@
 
     function skillUnlocked(id, state = saveState) {
       // Уже купленный узел остаётся открытым и после смены требований баланса.
-      return !!CONFIG.skills[id] && (state.skills[id] > 0 || meetsSkillRequirement(id, state.skills));
+      const config = CONFIG.skills[id];
+      return !!config && (config.unlockPrestige ?? 0) <= (state.prestigeCount ?? 0)
+        && (state.skills[id] > 0 || meetsSkillRequirement(id, state.skills));
     }
 
     function nextSkillGoal(state = saveState) {
@@ -159,8 +161,9 @@
     }
 
     function skillLockHint(config) {
+      if ((config.unlockPrestige ?? 0) > saveState.prestigeCount) return t("skill.prestigeLock", { count: config.unlockPrestige });
       const parent = skillPredecessor(config);
-      return parent ? `Сначала: «${parent.name}», уровень 1.` : "Не найдена связь с предыдущим узлом.";
+      return parent ? t("skill.prerequisite", { name: parent.name }) : t("skill.missingParent");
     }
 
     function renderSkillTree() {
@@ -181,7 +184,8 @@
           const button = document.createElement("button");
           button.type = "button"; button.className = `skill-node branch-${branch.id}`; button.dataset.skill = id;
           place(button, point.x, point.y, branch.color);
-          button.innerHTML = `<span class="node-ring"><span class="node-glow"></span><span class="node-icon" aria-hidden="true">${config.icon}</span><span class="node-badge"></span></span><span class="node-name">${config.name}</span><span class="node-price"></span>`;
+          button.innerHTML = `<span class="node-ring"><span class="node-glow"></span><span class="node-icon" aria-hidden="true">${config.icon}</span><span class="node-badge"></span></span><span class="node-name"></span><span class="node-price"></span>`;
+          setMessage(button.querySelector(".node-name"), () => config.name);
           button.setAttribute("aria-haspopup", "dialog"); button.setAttribute("aria-controls", "skill-sheet"); button.setAttribute("aria-expanded", "false");
           // Pointer capture переносит обычный click на полотно; клавиатурный click остаётся у узла.
           button.addEventListener("click", event => { if (event.detail === 0) openSkillSheet(id); });
@@ -195,7 +199,7 @@
         if (!second) continue;
         const { x, y } = nodeLayout.get(second[0]), angle = branch.angle * Math.PI / 180, offset = labelOffsets[branch.id];
         const label = document.createElement("span");
-        label.className = "branch-label"; label.textContent = branch.name;
+        label.className = "branch-label"; setMessage(label, () => branch.name);
         place(label, x - Math.sin(angle) * offset, y + Math.cos(angle) * offset, branch.color);
         ui.treeLabels.append(label);
       }
@@ -353,7 +357,7 @@
       const current = skillEffectAt(id, level), next = maxed ? "" : skillEffectAt(id, level + 1), available = affordableSkillPurchase(id);
       ui.skillSheet.style.setProperty("--branch", branch.color);
       ui.skillIcon.textContent = config.icon; ui.skillBranch.textContent = branch.name; ui.skillName.textContent = config.name;
-      ui.skillStatus.textContent = maxed ? "ГОТОВО" : locked ? "ЗАБЛОКИРОВАНО" : level > 0 ? "КУПЛЕНО" : "ДОСТУПНО";
+      ui.skillStatus.textContent = t(maxed ? "skill.complete" : locked ? "skill.locked" : level > 0 ? "skill.owned" : "skill.available");
       ui.skillStatus.dataset.status = maxed ? "maxed" : locked ? "locked" : level > 0 ? "owned" : "available";
       ui.skillDescription.textContent = detail.description || config.description;
       ui.skillEffectLabel.textContent = detail.label;
@@ -362,7 +366,7 @@
       ui.skillArrow.hidden = maxed; ui.skillNextValue.hidden = maxed;
       if (!maxed) updateSkillValue(ui.skillNext, next, animate);
       const oldLevel = Number(ui.skillLevels.getAttribute("aria-valuenow") || 0);
-      ui.skillLevel.textContent = `Уровень ${level} / ${config.max}`;
+      ui.skillLevel.textContent = t("skill.level", { level, max: config.max });
       if (animate) animateVisual(ui.skillLevel, [{ opacity: 0.4, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], 180);
       if (ui.skillLevels.children.length !== config.max) ui.skillLevels.replaceChildren(...Array.from({ length: config.max }, () => {
         const segment = document.createElement("span"); segment.className = "skill-level-segment"; segment.setAttribute("aria-hidden", "true"); return segment;
@@ -372,18 +376,18 @@
         segment.classList.toggle("filled", index < level);
       });
       ui.skillLevels.setAttribute("aria-valuemax", config.max); ui.skillLevels.setAttribute("aria-valuenow", level);
-      ui.skillLevels.setAttribute("aria-valuetext", `${level} из ${config.max}`);
+      ui.skillLevels.setAttribute("aria-valuetext", t("skill.countOf", { count: level, max: config.max }));
       ui.skillActions.hidden = locked; ui.skillLockedReason.hidden = !locked;
       if (locked) ui.skillLockedReason.textContent = skillLockHint(config);
       // Сохраняем доступ к кнопке без монет, чтобы активация могла дать отклик.
       ui.skillBuy.disabled = maxed || locked;
       ui.skillBuy.setAttribute("aria-disabled", String(!purchasable));
-      ui.skillBuy.textContent = maxed ? "МАКС" : `${level ? "УЛУЧШИТЬ" : "КУПИТЬ"} · ◈ ${formatNumber(skillCost(id))}`;
+      ui.skillBuy.textContent = maxed ? t("action.max") : `${t(level ? "action.upgrade" : "skill.buy")} · ◈ ${formatNumber(skillCost(id))}`;
       ui.skillBuyNote.hidden = maxed || locked || purchasable;
-      if (!ui.skillBuyNote.hidden) ui.skillBuyNote.textContent = "Не хватает ◈ " + formatNumber(skillCost(id) - saveState.coins);
+      if (!ui.skillBuyNote.hidden) ui.skillBuyNote.textContent = t("skill.shortBy", { amount: formatNumber(skillCost(id) - saveState.coins) });
       ui.skillBuyMax.hidden = maxed || locked || available.levels < 2;
       ui.skillBuyMax.disabled = !purchasable;
-      if (!ui.skillBuyMax.hidden) ui.skillBuyMax.textContent = `МАКС +${available.levels} УР. · ◈ ${formatNumber(available.cost)}`;
+      if (!ui.skillBuyMax.hidden) ui.skillBuyMax.textContent = t("skill.buyMax", { levels: available.levels, cost: formatNumber(available.cost) });
       positionAchievementToasts();
     }
 
@@ -457,11 +461,11 @@
       ui.workshopGrid.innerHTML = Object.entries(CONFIG.workshop).map(([id, node]) => {
         const level = saveState.workshop[id], maxed = level === node.max, cost = workshopCost(id, level), poor = !maxed && saveState.crystals < cost;
         return `<article class="workshop-card${poor ? " poor" : ""}">
-          <div class="workshop-mark"><span aria-hidden="true">${node.icon}</span><b>Ур. ${level} / ${node.max}</b></div>
+          <div class="workshop-mark"><span aria-hidden="true">${node.icon}</span><b>${t("workshop.level", { level, max: node.max })}</b></div>
           <h3>${node.name}</h3><p>${node.description}</p>
           <div class="skill-levels" aria-hidden="true">${Array.from({ length: node.max }, (_, i) => `<span class="skill-level-segment${i < level ? " filled" : ""}"></span>`).join("")}</div>
           <div class="workshop-effect">${node.format(stats.permanent[id], stats)}</div>
-          <button class="panel-link workshop-buy" type="button" data-workshop="${id}" data-action-sound ${maxed || poor ? "disabled" : ""} aria-label="${maxed ? `${node.name}: максимум` : `Улучшить «${node.name}» до уровня ${level + 1}: ◄ ${cost}`}">${maxed ? "МАКСИМУМ" : `УЛУЧШИТЬ<span>◄ ${cost}</span>`}</button>
+          <button class="panel-link workshop-buy" type="button" data-workshop="${id}" data-action-sound ${maxed || poor ? "disabled" : ""} aria-label="${t(maxed ? "workshop.maxLevel" : "workshop.upgradeInfo", { name: node.name, level: level + 1, cost })}">${maxed ? t("workshop.maxBadge") : `${t("action.upgrade")}<span>◄ ${cost}</span>`}</button>
         </article>`;
       }).join("");
     }
@@ -503,7 +507,8 @@
         const replacement = ui.workshopGrid.querySelector(`[data-workshop="${id}"]:not(:disabled)`);
         (replacement ?? ui.closeWorkshop).focus({ preventScroll: true });
       }
-      ui.announcement.textContent = `${CONFIG.workshop[id].name}, уровень ${saveState.workshop[id]}. Кристаллов осталось: ${priceFormatter.format(saveState.crystals)}.`;
+      const level = saveState.workshop[id], crystals = saveState.crystals;
+      announce(() => t("workshop.upgraded", { name: CONFIG.workshop[id].name, level, crystals: priceFormatter.format(crystals) }));
     }
 
     function buySkill(id, bulk = false) {
@@ -527,6 +532,8 @@
       }
       window.MineTutorial?.notify("bought");
       persistSave();
-      ui.announcement.textContent = `${CONFIG.skills[id].name}, уровень ${saveState.skills[id]}.${purchase.levels > 1 ? ` Куплено уровней: ${purchase.levels}.` : ""}`;
+      const level = saveState.skills[id];
+      announce(() => t("skill.bought", { name: CONFIG.skills[id].name, level,
+        more: purchase.levels > 1 ? t("skill.levelsBought", { count: purchase.levels }) : "" }));
       return true;
     }

@@ -40,9 +40,9 @@
         if (!ui.achievementsOverlay.hidden) renderAchievements();
         result.unlocked.forEach(achievement => {
           const category = CONFIG.achievementCategories.find(category => category.id === achievement.category);
-          queueAchievementToast({ title: achievement.name, reward: achievement.coins, deferred: achievement.deferred, icon: category.icon, color: category.color });
+          queueAchievementToast({ title: () => achievementsById[achievement.id].name, reward: achievement.coins, deferred: achievement.deferred, icon: category.icon, color: category.color });
         });
-        result.categories.forEach(category => queueAchievementToast({ title: `КАТЕГОРИЯ ЗАКРЫТА: ${category.name} · +2% К ЦЕНЕ`, icon: category.icon, color: "#7de3bd", category: true }));
+        result.categories.forEach(category => queueAchievementToast({ title: () => t("achievements.completed", { name: category.name }), icon: category.icon, color: "#7de3bd", category: true }));
       }
       return result;
     }
@@ -52,11 +52,11 @@
     }
 
     function prestigeForecast({ coins, maxDepth }) {
-      const { depth, coins: threshold, depthStep } = CONFIG.prestige;
-      const exponent = 0.3, coinTier = Math.floor((coins / threshold) ** exponent);
+      const { depth, coins: rewardUnit, coinThreshold, depthStep } = CONFIG.prestige;
+      const exponent = 0.3, coinTier = Math.floor((coins / rewardUnit) ** exponent);
       const depthTier = Math.floor(maxDepth / depthStep), reward = Math.max(1, coinTier * 2 + depthTier);
-      return { eligible: maxDepth >= depth || coins >= threshold, reward,
-        coins, coinFloor: coinTier ** (1 / exponent) * threshold, nextCoins: (coinTier + 1) ** (1 / exponent) * threshold, coinReward: (coinTier + 1) * 2 + depthTier,
+      return { eligible: maxDepth >= depth || coins >= coinThreshold, reward,
+        coins, coinFloor: coinTier ** (1 / exponent) * rewardUnit, nextCoins: (coinTier + 1) ** (1 / exponent) * rewardUnit, coinReward: (coinTier + 1) * 2 + depthTier,
         maxDepth, depthFloor: depthTier * depthStep, nextDepth: (depthTier + 1) * depthStep, depthReward: coinTier * 2 + depthTier + 1 };
     }
 
@@ -142,12 +142,12 @@
 
     function showMuseumMilestone(milestone) {
       MineAudio.play("achievement");
-      animateBanner(ui.milestoneBanner, `МУЗЕЙ · ${milestone.count} ЭКСПОНАТОВ · ${museumMilestoneEffect(milestone)}`);
+      animateBanner(ui.milestoneBanner, () => t("museum.milestone", { count: milestone.count, effect: museumMilestoneEffect(milestone) }));
       milestoneRemaining = 1.5;
     }
 
     function museumMilestoneEffect(milestone) {
-      return milestone.slots ? `+${milestone.slots} слот` : `цены ×${effectFormatter.format(milestone.multiplier)}`;
+      return milestone.slots ? t("museum.slot", { count: milestone.slots }) : t("museum.priceMultiplier", { multiplier: effectFormatter.format(milestone.multiplier) });
     }
 
     function positionAchievementToasts() {
@@ -176,12 +176,16 @@
       positionAchievementToasts(); advanceAchievementToast();
     }
 
+    function renderAchievementToast(el, entry) {
+      el.innerHTML = `<span class="achievement-icon" aria-hidden="true">${entry.icon}</span><div><span class="achievement-toast-label">${t(entry.category ? "achievements.permanentBonus" : "achievements.achievement")}</span><b>${entry.title()}</b>${entry.category ? "" : `<span class="achievement-toast-reward">+◈ ${formatNumber(entry.reward)}${entry.deferred ? t("achievements.deferred") : ""}</span>`}</div>`;
+    }
+
     function advanceAchievementToast() {
       if (!achievementToastQueue.length || achievementToastDelay > 0 || activeAchievementToasts.length >= 3) return;
       if (ui.achievementToasts.offsetHeight + (activeAchievementToasts.length ? 84 : 76) > achievementToastSpace) return;
       const entry = achievementToastQueue[0], el = document.createElement("div");
       el.className = "achievement-toast" + (entry.category ? " category" : ""); el.style.setProperty("--achievement", entry.color);
-      el.innerHTML = `<span class="achievement-icon" aria-hidden="true">${entry.icon}</span><div><span class="achievement-toast-label">${entry.category ? "БОНУС НАВСЕГДА" : "ДОСТИЖЕНИЕ"}</span><b>${entry.title}</b>${entry.category ? "" : `<span class="achievement-toast-reward">+◈ ${formatNumber(entry.reward)}${entry.deferred ? " после раскола" : ""}</span>`}</div>`;
+      renderAchievementToast(el, entry);
       ui.achievementToasts.append(el);
       if (ui.achievementToasts.offsetHeight > achievementToastSpace) { el.remove(); achievementToastDelay = 0.25; return; }
       achievementToastQueue.shift();
@@ -210,12 +214,14 @@
 
     function updateAchievementBadge() {
       ui.achievementDot.hidden = !saveState.unseenAchievements;
-      ui.openAchievements.setAttribute("aria-label", `Награды: ${saveState.achievements.size} из ${CONFIG.achievements.length} достижений.` + (saveState.unseenAchievements ? " Есть непросмотренные." : ""));
+      ui.openAchievements.setAttribute("aria-label", t("achievements.status", { count: saveState.achievements.size, max: CONFIG.achievements.length,
+        hint: saveState.unseenAchievements ? t("achievements.unseen") : "" }));
     }
 
     function updateArtifactBadge() {
       ui.artifactDot.hidden = !saveState.unseenArtifacts;
-      ui.openArtifacts.setAttribute("aria-label", `Артефакты: ${saveState.stats.artifactCount} из ${CONFIG.artifacts.length}.` + (saveState.unseenArtifacts ? " Есть новые уровни или находки." : ""));
+      ui.openArtifacts.setAttribute("aria-label", t("artifacts.status", { count: saveState.stats.artifactCount, max: CONFIG.artifacts.length,
+        hint: saveState.unseenArtifacts ? t("artifacts.new") : "" }));
     }
 
     function prestigePreview(progress) {
@@ -225,12 +231,12 @@
       const route = (label, value, from, to, nextReward) => {
         const text = `${label}: ${exact(value)} / ${exact(to)} → ◄ ${exact(nextReward)}`;
         const percent = (value - from) / (to - from);
-        return `<div>${text}<div class="prestige-meter" role="progressbar" aria-label="${label} до следующей награды" aria-valuemin="0" aria-valuemax="${to - from}" aria-valuenow="${value - from}" aria-valuetext="${text}"><div style="--fraction:${percent}"></div></div></div>`;
+        return `<div>${text}<div class="prestige-meter" role="progressbar" aria-label="${t("prestige.nextReward", { label })}" aria-valuemin="0" aria-valuemax="${to - from}" aria-valuenow="${value - from}" aria-valuetext="${text}"><div style="--fraction:${percent}"></div></div></div>`;
       };
       const canEarn = nextCoins <= Number.MAX_SAFE_INTEGER, canDescend = nextDepth <= limit;
-      return `<b class="prestige-reward">Получишь ◄ ${exact(reward)}</b><span class="prestige-next">${canEarn || canDescend ? "До большей награды за забег:" : "Максимальная награда"}</span><div class="prestige-routes">
-        ${canDescend ? route("Глубина", maxDepth, depthFloor, nextDepth, depthReward) : `<div>Глубина: ${exact(maxDepth)} · следующих порогов нет</div>`}
-        ${canEarn ? route("Монеты", coins, Math.min(coins, Math.ceil(coinFloor)), Math.ceil(nextCoins), coinReward) : ""}</div>`;
+      return `<b class="prestige-reward">${t("prestige.reward", { reward: exact(reward) })}</b><span class="prestige-next">${t(canEarn || canDescend ? "prestige.next" : "prestige.max")}</span><div class="prestige-routes">
+        ${canDescend ? route(t("prestige.depth"), maxDepth, depthFloor, nextDepth, depthReward) : `<div>${t("prestige.maxDepth", { depth: exact(maxDepth) })}</div>`}
+        ${canEarn ? route(t("hud.coins"), coins, Math.min(coins, Math.ceil(coinFloor)), Math.ceil(nextCoins), coinReward) : ""}</div>`;
     }
 
     function updatePrestigeUI() {
@@ -249,22 +255,29 @@
       drawStone(ctx, mineralsById[stone.type], stone, 30, 28, Math.min(52, stoneSize(stone.weight)));
     }
 
+    function showcaseSellable(stone) {
+      // Камни прошлых забегов дают бонус, но не продаются — иначе престиж приносит бесплатные монеты.
+      return stone.run !== undefined ? stone.run === saveState.prestigeCount : saveState.prestigeCount === 0;
+    }
+
     function renderShowcase() {
       showcaseCanvases.clear();
       const slots = saveState.showcase.map(stone => {
         const mineral = mineralsById[stone.type], rarity = CONFIG.rarities[mineral.rarity], price = formatNumber(stoneIncome(stone));
-        const card = document.createElement("div");
+        const sellable = showcaseSellable(stone), card = document.createElement("div");
         card.className = "showcase-card"; card.dataset.rarity = mineral.rarity; card.style.setProperty("--rarity", rarity.color);
-        card.innerHTML = `<canvas aria-hidden="true"></canvas><div class="showcase-card-info"><span class="showcase-card-name">${mineral.name}</span><span class="showcase-card-meta">${formatWeight(stone.weight)}</span><span class="showcase-card-bonus">+${Math.round(CONFIG.showcaseBonus[mineral.rarity] * 100)}% к продаже</span></div><button class="showcase-sell" type="button" data-action-sound>Снять и продать<br>◈ ${price}</button>`;
+        card.innerHTML = `<canvas aria-hidden="true"></canvas><div class="showcase-card-info"><span class="showcase-card-name">${mineral.name}</span><span class="showcase-card-meta">${formatWeight(stone.weight)}</span><span class="showcase-card-bonus">${t("showcase.stoneBonus", { bonus: Math.round(CONFIG.showcaseBonus[mineral.rarity] * 100) })}</span></div>${sellable
+          ? `<button class="showcase-sell" type="button" data-action-sound>${t("showcase.sell")}<br>◈ ${price}</button>`
+          : `<button class="showcase-sell showcase-release" type="button" data-action-sound>${t("showcase.remove")}</button>`}`;
         const button = card.querySelector("button");
-        button.setAttribute("aria-label", `Снять и продать: ${mineral.name}, ${price} монет`);
+        button.setAttribute("aria-label", t(sellable ? "showcase.sellStone" : "showcase.removeStone", { name: mineral.name, price }));
         button.addEventListener("overlaypress", () => sellShowcaseStone(stone));
         showcaseCanvases.set(stone, card.querySelector("canvas"));
         return card;
       });
       while (slots.length < stats.showcaseSlots) {
         const empty = document.createElement("div");
-        empty.className = "showcase-empty"; empty.innerHTML = `<b>${String(slots.length + 1).padStart(2, "0")}</b><span>Пустой слот</span>`;
+        empty.className = "showcase-empty"; empty.innerHTML = `<b>${String(slots.length + 1).padStart(2, "0")}</b><span>${t("showcase.empty")}</span>`;
         slots.push(empty);
       }
       ui.showcaseSlots.replaceChildren(...slots);
@@ -287,7 +300,7 @@
         const card = document.createElement("article");
         card.className = "museum-card" + (donated ? "" : " missing");
         card.dataset.rarity = mineral.rarity; card.style.setProperty("--rarity", rarity.color);
-        card.innerHTML = `<canvas aria-hidden="true"></canvas>${donated ? '<span class="museum-shine" aria-hidden="true"></span><span class="museum-check" aria-hidden="true">✓</span><span class="sr-only">В коллекции</span>' : `<span class="museum-unfound">${found ? "НЕ СДАН" : "НЕ НАЙДЕН"}</span>`}<h3>${mineral.name}</h3><p class="museum-rarity">${rarity.label}</p><p class="museum-record">Лучший образец:<br><b>${weight}</b></p>`;
+        card.innerHTML = `<canvas aria-hidden="true"></canvas>${donated ? `<span class="museum-shine" aria-hidden="true"></span><span class="museum-check" aria-hidden="true">✓</span><span class="sr-only">${t("museum.donated")}</span>` : `<span class="museum-unfound">${t(found ? "museum.notDonated" : "museum.notFound")}</span>`}<h3>${mineral.name}</h3><p class="museum-rarity">${rarity.label}</p><p class="museum-record">${t("museum.bestSpecimen")}<br><b>${weight}</b></p>`;
         museumCanvases.set(mineral, card.querySelector("canvas"));
         return card;
       });
@@ -296,10 +309,10 @@
     }
 
     const artifactDustCount = document.getElementById("artifact-dust-count");
-    artifactDustCount.title = `Пыль: 1 за ${CONFIG.artifactDust.breaksPerDust} расколов с глубины ${CONFIG.artifactDust.minDepth}`;
 
     function updateArtifactDustDisplay() {
-      artifactDustCount.textContent = `✦ ${priceFormatter.format(saveState.artifactDust)} пыли`;
+      artifactDustCount.title = t("artifacts.dustHint", { breaks: CONFIG.artifactDust.breaksPerDust, depth: CONFIG.artifactDust.minDepth });
+      artifactDustCount.textContent = t("artifacts.dust", { count: priceFormatter.format(saveState.artifactDust) });
       for (const button of ui.artifactsGrid.querySelectorAll("[data-upgrade-artifact]")) {
         const level = saveState.artifacts[button.dataset.upgradeArtifact];
         button.setAttribute("aria-disabled", saveState.artifactDust < CONFIG.artifactDust.costs[level]);
@@ -307,18 +320,18 @@
     }
 
     function renderArtifacts() {
-      ui.artifactsTitle.textContent = `АРТЕФАКТЫ ${saveState.stats.artifactCount} / ${CONFIG.artifacts.length}`;
+      ui.artifactsTitle.textContent = t("artifacts.title", { count: saveState.stats.artifactCount, max: CONFIG.artifacts.length });
       ui.artifactsGrid.replaceChildren(...CONFIG.artifacts.map(artifact => {
         const level = saveState.artifacts[artifact.id] || 0, maxed = level === artifact.max, card = document.createElement("article");
         const cost = CONFIG.artifactDust.costs[level];
         card.className = "artifact-card" + (!level ? " missing" : maxed ? " maxed" : ""); card.dataset.artifact = artifact.id;
         card.style.setProperty("--artifact", artifact.color);
-        card.innerHTML = level ? `<span class="artifact-card-symbol" aria-hidden="true">${artifact.symbol}</span>${maxed ? '<span class="artifact-max">МАКС</span>' : ""}
+        card.innerHTML = level ? `<span class="artifact-card-symbol" aria-hidden="true">${artifact.symbol}</span>${maxed ? `<span class="artifact-max">${t("action.max")}</span>` : ""}
           <h3>${artifact.name}</h3><p class="artifact-card-description">${artifact.description}</p>
-          <div class="artifact-dots" role="img" aria-label="Уровень ${level} из ${artifact.max}">${Array.from({ length: artifact.max }, (_, index) => `<span class="${index < level ? "filled" : ""}" aria-hidden="true"></span>`).join("")}</div>
+          <div class="artifact-dots" role="img" aria-label="${t("skill.levelOf", { level, max: artifact.max })}">${Array.from({ length: artifact.max }, (_, index) => `<span class="${index < level ? "filled" : ""}" aria-hidden="true"></span>`).join("")}</div>
           <p class="artifact-card-value">${artifact.format(artifact.value(level))}</p>${maxed ? "" : `
-          <button class="artifact-upgrade-button" type="button" data-upgrade-artifact="${artifact.id}" data-action-sound aria-label="Улучшить: ${artifact.name} · ${cost} пыли">УЛУЧШИТЬ · ${cost} ✦</button>`}`
-          : '<span class="artifact-silhouette" aria-hidden="true"></span><h3>???</h3><p class="museum-record">НЕ НАЙДЕН</p>';
+          <button class="artifact-upgrade-button" type="button" data-upgrade-artifact="${artifact.id}" data-action-sound aria-label="${t("artifacts.upgradeInfo", { name: artifact.name, cost })}">${t("artifacts.upgradeAction", { cost })}</button>`}`
+          : `<span class="artifact-silhouette" aria-hidden="true"></span><h3>???</h3><p class="museum-record">${t("museum.notFound")}</p>`;
         return card;
       }));
       updateArtifactDustDisplay();
@@ -334,32 +347,40 @@
       }
     });
 
+    function renderArtifactFind(artifact, previousLevel, duplicateCoins) {
+      const level = Math.min(artifact.max, previousLevel + 1), maxed = previousLevel === artifact.max;
+      ui.artifactName.textContent = artifact.name; ui.artifactDescription.textContent = artifact.description;
+      ui.artifactEffect.textContent = artifact.format(artifact.value(level));
+      ui.artifactChip.hidden = previousLevel === 0; ui.artifactChip.textContent = t(maxed ? "artifacts.duplicateMax" : "artifacts.upgrade");
+      ui.artifactUpgrade.hidden = previousLevel === 0;
+      ui.artifactUpgrade.textContent = maxed ? t("artifacts.duplicateCoins", { coins: formatNumber(duplicateCoins) })
+        : t("artifacts.change", { before: artifact.format(artifact.value(previousLevel)), after: artifact.format(artifact.value(level)) });
+      if (maxed) {
+        const dust = document.createElement("small");
+        dust.textContent = t("artifacts.oneDust"); ui.artifactUpgrade.append(dust);
+      }
+      ui.artifactLevel.textContent = t("artifacts.level", { level, max: artifact.max });
+      ui.artifactLevels.setAttribute("aria-valuetext", t("skill.countOf", { count: level, max: artifact.max }));
+    }
+
+    let refreshArtifactFind;
     function showArtifactFind() {
       if (!saveState.pendingArtifact || find || saveState.finds || !ui.artifactFindOverlay.hidden) return false;
       MineAudio.play("artifact");
       const artifact = artifactsById[saveState.pendingArtifact], previousLevel = saveState.artifacts[artifact.id] || 0;
       const level = Math.min(artifact.max, previousLevel + 1), maxed = previousLevel === artifact.max;
+      const duplicateCoins = coinIncome(CONFIG.artifactDuplicateCoins, stats.incomeMultiplier);
       ui.artifactFindOverlay.firstElementChild.style.setProperty("--artifact", artifact.color);
       ui.artifactSymbol.textContent = artifact.symbol; ui.artifactSymbol.style.opacity = "";
-      ui.artifactName.textContent = artifact.name; ui.artifactDescription.textContent = artifact.description;
-      ui.artifactEffect.textContent = artifact.format(artifact.value(level));
-      ui.artifactChip.hidden = previousLevel === 0; ui.artifactChip.textContent = maxed ? "ДУБЛИКАТ · МАКС" : "УЛУЧШЕНИЕ";
-      ui.artifactUpgrade.hidden = previousLevel === 0;
-      const duplicateCoins = coinIncome(CONFIG.artifactDuplicateCoins, stats.incomeMultiplier);
-      ui.artifactUpgrade.textContent = maxed ? `Уровень уже максимальный · вместо дубликата ◈ ${formatNumber(duplicateCoins)}`
-        : `Было → Стало: ${artifact.format(artifact.value(previousLevel))} → ${artifact.format(artifact.value(level))}`;
-      if (maxed) {
-        const dust = document.createElement("small");
-        dust.textContent = "+1 пыль"; ui.artifactUpgrade.append(dust);
-      }
-      ui.artifactLevel.textContent = `УРОВЕНЬ ${level} / ${artifact.max}`;
+      refreshArtifactFind = () => renderArtifactFind(artifact, previousLevel, duplicateCoins);
+      refreshArtifactFind();
       ui.artifactLevels.replaceChildren(...Array.from({ length: artifact.max }, (_, index) => {
         const segment = document.createElement("span"); segment.className = "skill-level-segment" + (index < level ? " filled" : ""); segment.setAttribute("aria-hidden", "true"); return segment;
       }));
       ui.artifactLevels.setAttribute("aria-valuenow", level); ui.artifactLevels.setAttribute("aria-valuemax", artifact.max);
-      ui.artifactLevels.setAttribute("aria-valuetext", `${level} из ${artifact.max}`);
       openScreen(ui.artifactFindOverlay); ui.collectArtifact.focus({ preventScroll: true });
-      ui.announcement.textContent = `${artifact.name}. Артефакт. ${ui.artifactEffect.textContent}. Уровень ${level} из ${artifact.max}.${maxed ? ` Дубликат: ◈ ${formatNumber(duplicateCoins)} и 1 пыль.` : ""} Нажми «Забрать» или тапни в любое место.`;
+      announce(() => t("artifacts.found", { name: artifact.name, effect: artifact.format(artifact.value(level)), level, max: artifact.max,
+        duplicate: maxed ? t("artifacts.duplicateReward", { coins: formatNumber(duplicateCoins) }) : "" }));
       return true;
     }
 
@@ -386,7 +407,8 @@
       } else {
         closeScreen(ui.artifactFindOverlay); pulseChip(ui.openArtifacts); ui.scene.focus({ preventScroll: true });
       }
-      ui.announcement.textContent = `${artifact.name} в коллекции. Уровень ${reward.level} из ${artifact.max}.${reward.coins ? ` Получено ${reward.coins} монет и ${reward.dust} пыль.` : ""}`;
+      announce(() => t("artifacts.collected", { name: artifact.name, level: reward.level, max: artifact.max,
+        reward: reward.coins ? t("artifacts.collectReward", { coins: formatNumber(reward.coins), dust: reward.dust }) : "" }));
     }
 
     function finishArtifactFlight() {
@@ -403,13 +425,14 @@
       ui.achievementFill.style.transform = `scaleX(${saveState.achievements.size / CONFIG.achievements.length})`;
       ui.achievementProgress.setAttribute("aria-valuemax", CONFIG.achievements.length);
       ui.achievementProgress.setAttribute("aria-valuenow", saveState.achievements.size);
-      ui.achievementProgress.setAttribute("aria-valuetext", `${saveState.achievements.size} из ${CONFIG.achievements.length}`);
+      ui.achievementProgress.setAttribute("aria-valuetext", t("skill.countOf", { count: saveState.achievements.size, max: CONFIG.achievements.length }));
       if (!ui.achievementCategories.children.length) {
         ui.achievementCategories.replaceChildren(...CONFIG.achievementCategories.map(category => {
           const button = document.createElement("button");
           button.type = "button"; button.className = "achievement-category"; button.dataset.category = category.id;
           button.setAttribute("aria-controls", "achievement-grid"); button.style.setProperty("--achievement", category.color);
-          button.innerHTML = `<span>${category.name}</span><small></small>`;
+          button.innerHTML = "<span></span><small></small>";
+          setMessage(button.firstElementChild, () => category.name);
           return button;
         }));
       }
@@ -420,35 +443,38 @@
       });
       ui.achievementCategoryHead.style.setProperty("--achievement", category.color);
       ui.achievementCategoryTitle.textContent = category.name;
-      ui.achievementCategoryProgress.textContent = `Получено ${earned} / ${entries.length}`;
+      ui.achievementCategoryProgress.textContent = t("achievements.progress", { count: earned, max: entries.length });
       ui.achievementCategoryBonus.classList.toggle("completed", completed.has(category.id));
-      ui.achievementCategoryBonus.textContent = completed.has(category.id) ? "✓ +2% К ПРОДАЖЕ" : "+2% за категорию";
-      ui.achievementTotalBonus.textContent = `Бонус категорий к цене +${Math.round(stats.achievementBonus * 100)}% · максимум +10%`;
+      ui.achievementCategoryBonus.textContent = t(completed.has(category.id) ? "achievements.bonusEarned" : "achievements.categoryBonus");
+      ui.achievementTotalBonus.textContent = t("achievements.totalBonus", { bonus: Math.round(stats.achievementBonus * 100) });
       ui.achievementGrid.replaceChildren(...entries.map(achievement => {
         const obtained = saveState.achievements.has(achievement.id), secret = achievement.hidden && !obtained;
         const [current, goal] = achievement.progress(saveState.stats, saveState.prestigeCount), card = document.createElement("article");
         const numbers = `${priceFormatter.format(Math.floor(current)).replace(/\s/g, " ")} / ${priceFormatter.format(goal).replace(/\s/g, " ")}`;
         card.className = "achievement-card" + (obtained ? " earned" : secret ? " secret" : ""); card.dataset.achievement = achievement.id;
         card.style.setProperty("--achievement", category.color);
-        card.innerHTML = `<span class="achievement-icon" aria-hidden="true">${secret ? '<span class="node-icon is-lock"></span>' : category.icon}</span>${obtained ? '<span class="achievement-check" aria-hidden="true">✓</span>' : ""}<h3>${secret ? "???" : achievement.name}</h3>${secret ? "" : `<p class="achievement-description">${achievement.description}</p><div role="progressbar" aria-label="${achievement.name}" aria-valuemin="0" aria-valuemax="${goal}" aria-valuenow="${Math.min(current, goal)}" aria-valuetext="${numbers}"><div class="achievement-track"><div class="achievement-fill" style="transform: scaleX(${Math.min(1, current / goal)})"></div></div><span class="achievement-numbers">${numbers}</span></div>`}<div class="achievement-reward"><span>◈ ${secret ? "???" : formatNumber(achievement.reward)}</span>${obtained ? `<small>${achievement.legacyGoal && current < goal ? "ПОЛУЧЕНО РАНЕЕ" : "ПОЛУЧЕНО"}</small>` : secret ? '<span class="sr-only">Скрытое достижение</span>' : ""}</div>`;
+        card.innerHTML = `<span class="achievement-icon" aria-hidden="true">${secret ? '<span class="node-icon is-lock"></span>' : category.icon}</span>${obtained ? '<span class="achievement-check" aria-hidden="true">✓</span>' : ""}<h3>${secret ? "???" : achievement.name}</h3>${secret ? "" : `<p class="achievement-description">${achievement.description}</p><div role="progressbar" aria-label="${achievement.name}" aria-valuemin="0" aria-valuemax="${goal}" aria-valuenow="${Math.min(current, goal)}" aria-valuetext="${numbers}"><div class="achievement-track"><div class="achievement-fill" style="transform: scaleX(${Math.min(1, current / goal)})"></div></div><span class="achievement-numbers">${numbers}</span></div>`}<div class="achievement-reward"><span>◈ ${secret ? "???" : formatNumber(achievement.reward)}</span>${obtained ? `<small>${t(achievement.legacyGoal && current < goal ? "achievements.earnedEarlier" : "achievements.earned")}</small>` : secret ? `<span class="sr-only">${t("achievements.secret")}</span>` : ""}</div>`;
         return card;
       }));
     }
 
     function sellShowcaseStone(stone) {
       if (ui.showcaseOverlay.hidden || !saveState.showcase.includes(stone)) return;
-      const { value, lucky } = sellStone(stone);
-      MineAudio.play("coin");
+      const sellable = showcaseSellable(stone);
+      let value = 0, lucky = false;
+      if (sellable) ({ value, lucky } = sellStone(stone));
+      MineAudio.play(sellable ? "coin" : "ui");
       saveState.showcase = saveState.showcase.filter(item => item !== stone);
       checkAchievements(); stats = recomputeStats();
-      animateCoins(); updateControls(); updateBestDisplay(); renderShowcase(); persistSave();
+      if (sellable) animateCoins();
+      updateControls(); updateBestDisplay(); renderShowcase(); persistSave();
       if (lucky) showLuckySale();
-      ui.announcement.textContent = `Продано за ${formatNumber(value)} монет.`;
+      announce(() => sellable ? t("find.sold", { coins: formatNumber(value) }) : t("showcase.removed"));
     }
 
     function showcaseReason(stone) {
-      if (saveState.showcase.some(item => item.type === stone.type)) return "Уже на витрине";
-      return saveState.showcase.length >= stats.showcaseSlots ? "Витрина заполнена" : "";
+      if (saveState.showcase.some(item => item.type === stone.type)) return "showcase.duplicate";
+      return saveState.showcase.length >= stats.showcaseSlots ? "showcase.full" : "";
     }
 
     function openShowcase() {
@@ -487,7 +513,7 @@
       const progress = prestigeForecast(saveState.runStats);
       if (!progress.eligible) return;
       const { earlyStart, deepDescent } = stats.permanent;
-      ui.prestigeStart.textContent = `Начнёшь в мягкой породе: глубина ${deepDescent}, ◈ ${formatNumber(earlyStart)} монет.`;
+      setMessage(ui.prestigeStart, () => t("prestige.start", { depth: deepDescent, coins: formatNumber(earlyStart) }));
       ui.prestigeDialogPreview.innerHTML = prestigePreview(progress);
       ui.prestigeContent.hidden = false; ui.prestigeCollapse.hidden = true;
       openScreen(ui.prestigeOverlay); ui.prestigeContent.parentElement.scrollTop = 0;
@@ -503,10 +529,10 @@
       if (prestigeCollapsing || ui.prestigeOverlay.hidden || ui.prestigeOverlay.inert) return;
       const next = newPrestigeRun(saveState);
       if (!next) return;
-      const reward = priceFormatter.format(next.crystals - saveState.crystals);
+      const reward = next.crystals - saveState.crystals;
       prestigeCollapsing = true;
       ui.prestigeContent.hidden = true; ui.prestigeCollapse.hidden = false;
-      ui.prestigeCaption.textContent = `ШАХТА ОБРУШИЛАСЬ · +◄ ${reward}`;
+      setMessage(ui.prestigeCaption, () => t("prestige.collapse", { reward: priceFormatter.format(reward) }));
       ui.prestigeCollapse.focus({ preventScroll: true });
       // Подтверждение уже принято: даже перезагрузка во время обвала откроет новую шахту.
       applySaveState(next, ui.prestigeOverlay); persistSave();
@@ -527,8 +553,8 @@
       animateVisual(ui.prestigeShards, [{ opacity: 1 }, { opacity: 1 }], duration, 0, false, () => {
         ui.prestigeShards.replaceChildren(); prestigeCollapsing = false;
         closeScreen(ui.prestigeOverlay);
-        showToast(`НОВАЯ ШАХТА · +◄ ${reward}`, "#ffe093");
-        ui.announcement.textContent = `Новая шахта. Получено кристаллов: ${reward}.`;
+        showToast(() => t("prestige.newMine", { reward: priceFormatter.format(reward) }), "#ffe093");
+        announce(() => t("prestige.done", { reward: priceFormatter.format(reward) }));
         ui.scene.focus({ preventScroll: true });
       });
     }

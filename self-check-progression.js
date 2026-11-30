@@ -13,9 +13,13 @@
       }
       const gated = newSaveState(); gated.coins = Number.MAX_SAFE_INTEGER;
       console.assert(!canBuySkill("mine", gated) && Object.entries(CONFIG.skills).every(([id, node]) => {
+        if (node.unlockPrestige) return true;
         const hasEntry = canBuySkill(id, gated);
         return node.order === 1 ? hasEntry : !hasEntry && canBuySkill(id, { ...gated, skills: { ...gated.skills, [node.requires]: 1 } });
       }), "Шахта не покупается; каждый следующий узел требует только уровень 1 предыдущего в своей ветке");
+      const gatedNodes = Object.entries(CONFIG.skills).filter(([, node]) => node.unlockPrestige);
+      console.assert(gatedNodes.every(([id, node]) => !canBuySkill(id, { ...gated, skills: { ...gated.skills, [node.requires]: 1 } })
+        && canBuySkill(id, { ...gated, prestigeCount: 2, skills: { ...gated.skills, [node.requires]: 1 } })), "Узлы за перерождения закрыты без перерождений и открываются после двух");
       const oldBalance = asV3(newSaveState()); delete oldBalance.balanceVersion;
       oldBalance.coins = 1234; oldBalance.rock = { hp: 3, seed: 123, crackStage: 1 };
       Object.assign(oldBalance.skills, { guide: 1, drill: 1, mineralCatalog: 1, appraiser: 1, shelves: 1, patron: 1 });
@@ -84,7 +88,8 @@
       recordFoundArtifact("chronometer", offline); recordFoundArtifact("chronometer", offline); recordFoundArtifact("resonance", offline);
       for (let level = 0; level < 5; level++) recordFoundArtifact("echo", offline);
       console.assert([0, 1, 2].map(level => skillCost("nightShift", level)).join() === "2400,4800,9600"
-        && [0, 1, 2, 3].map(level => skillEffectAt("nightShift", level, offline)).join() === "8 ч,12 ч,16 ч,20 ч", "Три уровня Ночной смены удваивают цену и прибавляют по 4 часа");
+        && [0, 1, 2, 3].map(level => skillEffectAt("nightShift", level, offline)).join() === (LANG === "en" ? "8 h,12 h,16 h,20 h" : "8 ч,12 ч,16 ч,20 ч"),
+        "Три уровня Ночной смены удваивают цену и прибавляют по 4 часа");
       offline.skills.nightShift = 3;
       for (let price = 1; price <= 55; price++) sellStone({ ...polished, cut: { ...polished.cut, basePrice: price, multiplier: 1 } }, offline);
       offline.lastSeen = 123456789;
@@ -119,10 +124,10 @@
       offline.stats.breaks = 100;
       recordBreak(offline);
       console.assert(offline.totalBreaks === 1 && offline.stats.breaks === 101, "Активный раскол не сбрасывает статистику оффлайна");
-      const byDepth = prestigeForecast({ coins: 0, maxDepth: 15 }), byIncome = prestigeForecast({ coins: 1000000, maxDepth: 1 });
-      console.assert(!prestigeForecast({ coins: 999999, maxDepth: 14 }).eligible && byDepth.eligible && byDepth.reward === 1
-        && byDepth.nextDepth === 20 && byDepth.depthReward === 2 && byDepth.nextCoins === 1000000 && byDepth.coinReward === 3
-        && byIncome.eligible && byIncome.reward === 2 && byIncome.coinFloor === 1000000 && Math.ceil(byIncome.nextCoins) === 10079369 && byIncome.coinReward === 4
+      const byDepth = prestigeForecast({ coins: 0, maxDepth: 23 }), byIncome = prestigeForecast({ coins: 30000000, maxDepth: 1 });
+      console.assert(!prestigeForecast({ coins: 29999999, maxDepth: 22 }).eligible && byDepth.eligible && byDepth.reward === 2
+        && byDepth.nextDepth === 30 && byDepth.depthReward === 3 && byDepth.nextCoins === 1000000 && byDepth.coinReward === 4
+        && byIncome.eligible && byIncome.reward === 4 && Math.ceil(byIncome.coinFloor) === 10079369 && Math.ceil(byIncome.nextCoins) === 38940739 && byIncome.coinReward === 6
         && prestigeForecast({ coins: 10079368, maxDepth: 1 }).reward === 2 && prestigeForecast({ coins: 10079369, maxDepth: 1 }).reward === 4
         && [1000000, 100000000, 2000000000].map(coins => prestigeForecast({ coins, maxDepth: 30 }).reward).join() === "5,9,21", "Престиж: независимые пороги, награда и две следующие ступени");
 
@@ -131,7 +136,7 @@
         rock: { hp: 10, crackStage: 0, seed: 8 }, artifacts: {}, best: cutCrystal, showcase: collector.showcase.map(stone => stone.type === cutCrystal.type ? cutCrystal : stone),
         treeHintSeen: true, audio: { enabled: false, volume: 0.37, music: false }, runStats: { coins: 0, maxDepth: 15 },
         stats: { ...collector.stats, coinsEarned: 0, breaks: 185, maxDepth: 15, shelfFirst: true }, achievements: new Set() };
-      creditCoins(1000000, veteran); recordFoundArtifact("echo", veteran); veteran.stats.echoHits = 6; awardAchievements(veteran);
+      creditCoins(CONFIG.prestige.coinThreshold, veteran); recordFoundArtifact("echo", veteran); veteran.stats.echoHits = 6; awardAchievements(veteran);
       const updatedRock = decodeSave(serializeSave(veteran)).data;
       console.assert(updatedRock?.balanceVersion === CONFIG.balanceVersion && updatedRock.depthBreaks === 14 && updatedRock.rock.hp === 13
         && updatedRock.rock.crackStage === 0 && updatedRock.rock.seed === 8 && updatedRock.coins === veteran.coins && updatedRock.offlineMs === HOUR_MS
@@ -143,7 +148,7 @@
       const beforePrestige = serializeSave(migratedRun), oldStats = recomputeStats(migratedRun);
       let restart = newPrestigeRun(migratedRun, () => 0.5);
       const freshStats = recomputeStats(restart);
-      console.assert(serializeSave(migratedRun) === beforePrestige && restart.prestigeCount === 1 && restart.crystals === 3 && restart.coins === 0
+      console.assert(serializeSave(migratedRun) === beforePrestige && restart.prestigeCount === 1 && restart.crystals === 5 && restart.coins === 0
         && restart.depth === 1 && restart.zaboi === "soft" && restart.rock.hp === base.maxHits && restart.rock.seed !== veteran.rock.seed && !restart.autoSell
         && !restart.depthBreaks && !restart.epicBreaks && !restart.veinBreaks && !restart.offlineMs && !restart.lastSeen && !restart.runBreaks && !restart.runStats.coins
         && Object.values(restart.saleHistory).every(ring => !ring.prices.length) && Object.values(restart.skills).every(level => level === 0), "Престиж сбрасывает только забег и не изменяет прежний сейв");
@@ -159,18 +164,18 @@
       console.assert(firstNewBreak.starter && restart.runBreaks === 1 && restart.runStats.coins === 2000 && restart.stats.breaks === 186
         && recordBreak(restart).achievementCoins === undefined && restart.coins === 2000, "Первый раскол нового забега один раз получает награду и стартовый вес");
       for (let i = 2; i <= 5; i++) {
-        creditCoins(1000000 - restart.runStats.coins, restart);
+        creditCoins(CONFIG.prestige.coinThreshold - restart.runStats.coins, restart);
         restart = newPrestigeRun(restart);
         const awarded = awardAchievements(restart);
-        console.assert(restart.prestigeCount === i && restart.crystals === 3 + 2 * (i - 1) && restart.runStats.coins === 0 && restart.coins === 0
+        console.assert(restart.prestigeCount === i && restart.crystals === 5 + 4 * (i - 1) && restart.runStats.coins === 0 && restart.coins === 0
           && awarded.unlocked.length === Number(i === 5) && restart.pendingAchievementCoins === (i === 5 ? 8000 : 0) && !!validateSave(restart), "Каждый престиж использует только свой забег; скрытая награда выдается на пятом");
       }
 
-      const prices = { heritage: [2, 2, 3, 3, 4, 5, 5, 6, 6, 7, 8, 8, 9, 9], earlyStart: [2, 2, 4, 5, 8], sharpPick: [3, 5, 7, 12, 21], deepDescent: [4, 7, 12, 21, 38], nightWatch: [3, 4, 6, 9], jewelerTaste: [3, 4, 7, 10, 16, 26, 41] };
+      const prices = { heritage: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2], earlyStart: [1, 1, 1, 1, 2], sharpPick: [1, 1, 2, 2, 4], deepDescent: [1, 1, 2, 4, 6], nightWatch: [1, 1, 1, 2], jewelerTaste: [1, 1, 1, 2, 3, 4, 7] };
       const built = newSaveState();
-      console.assert(!purchaseWorkshopLevel("heritage", { ...built, crystals: 2 }) && !purchaseWorkshopLevel("heritage", { ...built, prestigeCount: 1, crystals: 1 }), "Мастерская требует престиж и кристаллы");
+      console.assert(!purchaseWorkshopLevel("heritage", { ...built, crystals: 2 }) && !purchaseWorkshopLevel("heritage", { ...built, prestigeCount: 1, crystals: 0 }), "Мастерская требует престиж и кристаллы");
       built.prestigeCount = 1;
-      built.crystals = 357;
+      built.crystals = 72;
       for (const [id, costs] of Object.entries(prices)) {
         console.assert(costs.length === CONFIG.workshop[id].max && costs.every((cost, level) => workshopCost(id, level) === cost && purchaseWorkshopLevel(id, built))
           && !purchaseWorkshopLevel(id, { ...built, crystals: 1000 }), "Цены округляются вверх; уровни ограничены: " + id);
@@ -178,6 +183,8 @@
       console.assert(built.crystals === 0 && built.coins === 0 && built.depth === 1 && !purchaseWorkshopLevel("__proto__", built), "Мастерская тратит только кристаллы; стартовые эффекты ждут престижа");
       built.rock = freshRock(2);
       const permanent = recomputeStats(built);
+      const maxMuseum = recomputeStats({ ...collector, workshop: built.workshop });
+      console.assert((1 + maxMuseum.museumBonus) * maxMuseum.incomeMultiplier < 2, "Полный музей и Наследие вместе дают меньше +100% к доходу в начале забега");
       console.assert(Math.abs(permanent.incomeMultiplier - 1.84) < 1e-10 && permanent.maxHits === 2 && rockHitsFor("crystal", permanent.permanent.sharpPick, built.depth) === 10
         && permanent.offlineLimitHours === 20 && recomputeStats({ ...built, skills: { ...built.skills, nightShift: 3 } }).offlineLimitHours === 32
         && Object.keys(base.cutMultipliers).every(quality => permanent.cutMultipliers[quality] === base.cutMultipliers[quality] * 1.56), "Эффекты Мастерской не накапливаются при пересчёте");
@@ -189,7 +196,7 @@
       for (let i = 0; i < 5; i++) recordFoundArtifact("echo", built);
       built.achievements.add("prestige-first");
       console.assert(recordFoundArtifact("echo", built).coins === 920, "Наследие усиливает и выплату за дубликат");
-      creditCoins(1000000, built); awardAchievements(built);
+      creditCoins(CONFIG.prestige.coinThreshold, built); awardAchievements(built);
       const boostedStart = newPrestigeRun(built);
       awardAchievements(boostedStart);
       console.assert(boostedStart.coins === 7500 && boostedStart.depth === 11 && boostedStart.runStats.maxDepth === 11 && boostedStart.rock.hp === 2

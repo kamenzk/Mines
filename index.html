@@ -7,67 +7,68 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="description" content="Шахта — процедурный кликер. Раскалывай породу, открывай минералы и спускайся глубже. Работает без интернета.">
-  <title>Шахта — добывай глубже</title>
+  <meta name="description" content="" data-i18n-content="app.description">
+  <title></title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./styles-progression.css">
 </head>
 <body>
-  <main id="game" aria-label="Шахта">
+  <main id="game" aria-label="" data-i18n-aria-label="app.name">
     <header class="header">
       <div class="wallet-row">
         <div>
-          <div id="wallet" class="wallet" aria-label="Монеты"><span class="coin-symbol" aria-hidden="true">◈</span><span id="coins">0</span></div>
-          <p class="wallet-location"><span id="depth-label">ГЛУБИНА 01</span> · <span id="zaboi-label"></span></p>
+          <div id="wallet" class="wallet" aria-label="" data-i18n-aria-label="hud.coins"><span class="coin-symbol" aria-hidden="true">◈</span><span id="coins">0</span></div>
+          <p class="wallet-location"><span id="depth-label"></span> · <span id="zaboi-label"></span></p>
         </div>
         <div class="hud-side">
           <div class="hud-chips">
-            <button id="showcase-chip" class="showcase-chip" type="button" aria-haspopup="dialog" aria-controls="showcase-overlay" aria-label="Витрина">
+            <button id="showcase-chip" class="showcase-chip" type="button" aria-haspopup="dialog" aria-controls="showcase-overlay" aria-label="">
               <span class="showcase-glyph" aria-hidden="true">▦</span>
               <span class="showcase-meta"><b id="showcase-count">0/3</b><span id="showcase-bonus">+0%</span></span>
             </button>
-            <button id="museum-chip" class="showcase-chip museum-chip" type="button" aria-haspopup="dialog" aria-controls="museum-overlay" aria-label="Музей">
+            <button id="museum-chip" class="showcase-chip museum-chip" type="button" aria-haspopup="dialog" aria-controls="museum-overlay" aria-label="">
               <span class="showcase-glyph" aria-hidden="true">▥</span>
               <span class="showcase-meta"><b id="museum-count"></b><span id="museum-bonus">+0%</span></span>
             </button>
           </div>
-          <button id="autosell-toggle" class="autosell" type="button" role="switch" aria-checked="false" aria-label="Автопродажа" hidden><span class="switch-dot" aria-hidden="true"></span>АВТО</button>
+          <button id="autosell-toggle" class="autosell" type="button" role="switch" aria-checked="false" aria-label="" data-i18n-aria-label="settings.autoSell" hidden><span class="switch-dot" aria-hidden="true"></span><!--i18n:menu.auto--></button>
         </div>
       </div>
-      <div id="zaboi-picker" class="zaboi-picker" role="group" aria-label="Тип забоя"></div>
+      <div id="zaboi-picker" class="zaboi-picker" role="group" aria-label="" data-i18n-aria-label="hud.faceType"></div>
     </header>
-    <section id="stage" class="stage" aria-label="Забой">
-      <canvas id="scene" role="button" tabindex="0" aria-label="Ударить по породе. Также доступны пробел и Enter."></canvas>
+    <section id="stage" class="stage" aria-label="" data-i18n-aria-label="hud.rockFace">
+      <canvas id="scene" role="button" tabindex="0" aria-label=""></canvas>
       <div class="stage-meta">
-        <div class="rock-hud"><div class="health-heading"><p class="eyebrow">ПРОЧНОСТЬ</p><span id="health-count"></span></div><div id="rock-health" role="progressbar" aria-label="Прочность породы" aria-valuemin="0"></div><p id="best">Лучший: пока нет находок</p></div>
+        <div class="rock-hud"><div class="health-heading"><p class="eyebrow"><!--i18n:hud.toughness--></p><span id="health-count"></span></div><div id="rock-health" role="progressbar" aria-label="" data-i18n-aria-label="hud.rockToughness" aria-valuemin="0"></div><p id="best"></p></div>
         <div class="stage-status">
-          <div id="drill-status" class="drill-status"><span id="drill-label">Бур не установлен</span><span id="drill-offline" class="drill-offline" role="img" aria-label="Буры работают оффлайн" title="Буры работают оффлайн" hidden>☾</span><div class="drill-track" aria-hidden="true"><div id="drill-fill"></div></div></div>
-          <div id="cut-stats" class="cut-stats" hidden><span>ОГРАНОК: <b id="cut-count">0</b></span><span>ИДЕАЛЬНЫХ: <b id="perfect-cut-count">0</b></span></div>
+          <div id="drill-status" class="drill-status"><span id="drill-label"></span><span id="drill-offline" class="drill-offline" role="img" aria-label="" title="" data-i18n-aria-label="hud.drillOffline" data-i18n-title="hud.drillOffline" hidden>☾</span><div class="drill-track" aria-hidden="true"><div id="drill-fill"></div></div></div>
+          <div id="cut-stats" class="cut-stats" hidden><span><!--i18n:hud.cutCount--> <b id="cut-count">0</b></span><span><!--i18n:hud.perfectCuts--> <b id="perfect-cut-count">0</b></span></div>
         </div>
       </div>
-      <p class="mining-hint">ТАПАЙ ПО ПОРОДЕ<span id="mining-detail">Расколи породу — получи камень</span></p>
+      <p class="mining-hint"><!--i18n:hud.tapRock--><span id="mining-detail"></span></p>
     </section>
     <div id="prestige-hud" hidden>
-      <button id="open-prestige" class="panel-link" type="button" aria-haspopup="dialog" aria-controls="prestige-overlay">ПРЕСТИЖ</button>
+      <button id="open-prestige" class="panel-link" type="button" aria-haspopup="dialog" aria-controls="prestige-overlay"><!--i18n:menu.prestige--></button>
       <div id="prestige-hud-preview" class="prestige-preview"></div>
     </div>
     <div id="update-banner" hidden>
-      <span role="status">Доступно обновление</span>
-      <button class="panel-link" type="button">ОБНОВИТЬ</button>
+      <span role="status"><!--i18n:banner.update--></span>
+      <button class="panel-link" type="button"><!--i18n:banner.updateAction--></button>
     </div>
     <div id="cloud-banner" hidden>
-      <span role="status">Облачное сохранение новее</span>
-      <button class="panel-link" type="button">ЗАГРУЗИТЬ</button>
-      <button class="panel-link" type="button">ОСТАВИТЬ МОЁ</button>
+      <span role="status"><!--i18n:banner.cloud--></span>
+      <button class="panel-link" type="button"><!--i18n:banner.loadCloud--></button>
+      <button class="panel-link" type="button"><!--i18n:banner.keepLocal--></button>
     </div>
     <div class="dock">
-      <button id="open-tree" type="button" aria-haspopup="dialog" aria-controls="tree-overlay">ДРЕВО<span id="tree-dot" class="tree-dot" aria-hidden="true" hidden></span></button>
-      <button id="open-museum" type="button" aria-haspopup="dialog" aria-controls="museum-overlay"><span aria-hidden="true">▥</span> МУЗЕЙ</button>
-      <button id="open-workshop" type="button" aria-haspopup="dialog" aria-controls="workshop-overlay" hidden>МАСТЕРСКАЯ<span id="workshop-hud-wallet"></span></button>
-      <button id="open-artifacts" type="button" aria-haspopup="dialog" aria-controls="artifacts-overlay"><span class="showcase-glyph artifact-glyph" aria-hidden="true">◇</span>АРТЕФАКТЫ<span id="artifact-dot" class="tree-dot" aria-hidden="true" hidden></span></button>
-      <button id="open-achievements" type="button" aria-haspopup="dialog" aria-controls="achievements-overlay"><span class="medal-icon" aria-hidden="true">✦</span>НАГРАДЫ<span id="achievement-dot" class="tree-dot" aria-hidden="true" hidden></span></button>
-      <button id="open-settings" type="button" aria-haspopup="dialog" aria-controls="settings-overlay"><span aria-hidden="true">⚙</span>НАСТРОЙКИ</button>
+      <button id="open-tree" type="button" aria-haspopup="dialog" aria-controls="tree-overlay"><!--i18n:menu.tree--><span id="tree-dot" class="tree-dot" aria-hidden="true" hidden></span></button>
+      <button id="open-museum" type="button" aria-haspopup="dialog" aria-controls="museum-overlay"><span aria-hidden="true">▥</span> <!--i18n:menu.museum--></button>
+      <button id="open-workshop" type="button" aria-haspopup="dialog" aria-controls="workshop-overlay" hidden><!--i18n:menu.workshop--><span id="workshop-hud-wallet"></span></button>
+      <button id="open-artifacts" type="button" aria-haspopup="dialog" aria-controls="artifacts-overlay"><span class="showcase-glyph artifact-glyph" aria-hidden="true">◇</span><!--i18n:menu.artifacts--><span id="artifact-dot" class="tree-dot" aria-hidden="true" hidden></span></button>
+      <button id="open-achievements" type="button" aria-haspopup="dialog" aria-controls="achievements-overlay"><span class="medal-icon" aria-hidden="true">✦</span><!--i18n:menu.achievements--><span id="achievement-dot" class="tree-dot" aria-hidden="true" hidden></span></button>
+      <button id="open-expedition" type="button" aria-haspopup="dialog" aria-controls="expedition-overlay"><!--i18n:menu.expedition--><span id="expedition-dot" class="tree-dot" aria-hidden="true" hidden></span></button>
+      <button id="open-settings" type="button" aria-haspopup="dialog" aria-controls="settings-overlay"><span aria-hidden="true">⚙</span><!--i18n:menu.settings--></button>
     </div>
   </main>
 
@@ -76,18 +77,26 @@
   <div id="settings-overlay" class="overlay settings-overlay" aria-hidden="true" inert hidden>
     <section class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settings-title">
       <header class="museum-head">
-        <h2 id="settings-title">НАСТРОЙКИ</h2>
-        <button id="close-settings" class="icon-button" type="button" aria-label="Закрыть настройки">×</button>
+        <h2 id="settings-title"><!--i18n:menu.settings--></h2>
+        <button id="close-settings" class="icon-button" type="button" aria-label="" data-i18n-aria-label="settings.close">×</button>
       </header>
       <div class="settings-audio">
-        <button id="sound-toggle" class="panel-link" type="button" aria-label="Звук" aria-pressed="true" data-action-sound>Звук: вкл</button>
-        <label>Громкость <input id="sound-volume" type="range" min="0" max="100" value="70"><output id="sound-level" for="sound-volume" aria-hidden="true">70%</output></label>
-        <label><input id="music-toggle" type="checkbox" role="switch" checked> Музыка</label>
+        <button id="sound-toggle" class="panel-link" type="button" aria-label="" data-i18n-aria-label="settings.sound" aria-pressed="true" data-action-sound></button>
+        <label><!--i18n:settings.volume--> <input id="sound-volume" type="range" min="0" max="100" value="70"><output id="sound-level" for="sound-volume" aria-hidden="true">70%</output></label>
+        <label><input id="music-toggle" type="checkbox" role="switch" checked> <!--i18n:settings.music--></label>
       </div>
+      <label class="settings-language">
+        <span><span lang="ru">Язык</span> / <span lang="en">Language</span></span>
+        <select id="settings-language">
+          <option value="auto"><!--i18n:settings.langAuto--></option>
+          <option value="ru" lang="ru">Русский</option>
+          <option value="en" lang="en">English</option>
+        </select>
+      </label>
       <div class="settings-saves">
-        <button id="debug-export" class="panel-link" type="button">Экспорт сохранения</button>
-        <button id="debug-import" class="panel-link" type="button">Импорт сохранения</button>
-        <button id="full-reset" class="panel-link" type="button">ПОЛНЫЙ СБРОС</button>
+        <button id="debug-export" class="panel-link" type="button"><!--i18n:settings.export--></button>
+        <button id="debug-import" class="panel-link" type="button"><!--i18n:settings.import--></button>
+        <button id="full-reset" class="panel-link" type="button"><!--i18n:settings.reset--></button>
       </div>
       <input id="debug-save-file" type="file" accept=".json,application/json" hidden>
       <button id="settings-build" type="button"></button>
@@ -132,51 +141,51 @@
   <div id="showcase-overlay" class="overlay showcase-overlay" aria-hidden="true" inert hidden>
     <section class="showcase-panel" role="dialog" aria-modal="true" aria-labelledby="showcase-title">
       <header class="showcase-head">
-        <div><h2 id="showcase-title">ВИТРИНА</h2><p id="showcase-panel-bonus">Бонус к продаже +0%</p></div>
-        <button id="close-showcase" class="icon-button" type="button" aria-label="Закрыть витрину">×</button>
+        <div><h2 id="showcase-title"><!--i18n:menu.showcase--></h2><p id="showcase-panel-bonus"></p></div>
+        <button id="close-showcase" class="icon-button" type="button" aria-label="" data-i18n-aria-label="showcase.close">×</button>
       </header>
       <div id="showcase-slots" class="showcase-slots"></div>
-      <p id="showcase-note" class="showcase-note">Уникальные типы дают бонус ко всем продажам</p>
+      <p id="showcase-note" class="showcase-note"></p>
     </section>
   </div>
 
   <div id="museum-overlay" class="overlay museum-overlay" aria-hidden="true" inert hidden>
     <section class="museum-panel" role="dialog" aria-modal="true" aria-labelledby="museum-title">
       <header class="museum-head">
-        <div><h2 id="museum-title">МУЗЕЙ</h2><p>Бонус ко всем продажам <b id="museum-panel-bonus">+0%</b></p></div>
-        <div class="panel-tools"><button id="museum-tree" class="panel-link" type="button" aria-controls="tree-overlay">ДРЕВО</button><button id="close-museum" class="icon-button" type="button" aria-label="Закрыть музей">×</button></div>
+        <div><h2 id="museum-title"></h2><p><!--i18n:museum.bonus--> <b id="museum-panel-bonus">+0%</b></p></div>
+        <div class="panel-tools"><button id="museum-tree" class="panel-link" type="button" aria-controls="tree-overlay"><!--i18n:menu.tree--></button><button id="close-museum" class="icon-button" type="button" aria-label="" data-i18n-aria-label="museum.close">×</button></div>
       </header>
-      <div id="museum-progress" class="museum-progress" role="progressbar" aria-label="Коллекция минералов" aria-valuemin="0" aria-valuenow="0">
+      <div id="museum-progress" class="museum-progress" role="progressbar" aria-label="" data-i18n-aria-label="museum.collection" aria-valuemin="0" aria-valuenow="0">
         <div class="museum-track"><div id="museum-fill"></div></div>
         <div id="museum-milestones" class="museum-milestones" aria-hidden="true"></div>
       </div>
-      <p id="museum-locked" class="museum-locked">Открой каталог в древе, чтобы сдавать новые находки</p>
+      <p id="museum-locked" class="museum-locked"><!--i18n:museum.unlock--></p>
       <div id="museum-grid" class="museum-grid"></div>
-      <p class="museum-note">Каждый тип сдаётся один раз. Бонус остаётся навсегда.</p>
+      <p class="museum-note"><!--i18n:museum.note--></p>
     </section>
   </div>
 
   <div id="artifacts-overlay" class="overlay museum-overlay" aria-hidden="true" inert hidden>
     <section class="museum-panel artifacts-panel" role="dialog" aria-modal="true" aria-labelledby="artifacts-title">
       <header class="museum-head">
-        <div><div class="artifacts-heading"><h2 id="artifacts-title">АРТЕФАКТЫ 0 / 6</h2><span id="artifact-dust-count" class="artifact-dust">✦ 0 пыли</span></div><p>Редкие реликвии · эффекты действуют всегда</p></div>
-        <button id="close-artifacts" class="icon-button" type="button" aria-label="Закрыть артефакты">×</button>
+        <div><div class="artifacts-heading"><h2 id="artifacts-title"></h2><span id="artifact-dust-count" class="artifact-dust"></span></div><p><!--i18n:artifacts.note--></p></div>
+        <button id="close-artifacts" class="icon-button" type="button" aria-label="" data-i18n-aria-label="artifacts.close">×</button>
       </header>
       <div id="artifacts-grid" class="artifacts-grid"></div>
-      <p class="museum-note">Дубликаты повышают уровень · максимум 5<br>На максимуме повторная находка даёт ◈ 500</p>
+      <p class="museum-note"><!--i18n:artifacts.duplicates--><br><!--i18n:artifacts.maxDuplicates--></p>
     </section>
   </div>
 
   <div id="achievements-overlay" class="overlay museum-overlay" aria-hidden="true" inert hidden>
     <section class="museum-panel achievements-panel" role="dialog" aria-modal="true" aria-labelledby="achievement-title">
       <header class="museum-head">
-        <div class="achievement-heading"><h2 id="achievement-title">ДОСТИЖЕНИЯ <span id="achievement-count"></span></h2><p>Награды выдаются автоматически</p></div>
-        <button id="close-achievements" class="icon-button" type="button" aria-label="Закрыть достижения">×</button>
+        <div class="achievement-heading"><h2 id="achievement-title"><!--i18n:achievements.title--> <span id="achievement-count"></span></h2><p><!--i18n:achievements.note--></p></div>
+        <button id="close-achievements" class="icon-button" type="button" aria-label="" data-i18n-aria-label="achievements.close">×</button>
       </header>
-      <div id="achievement-progress" class="achievement-progress" role="progressbar" aria-label="Полученные достижения" aria-valuemin="0" aria-valuenow="0">
+      <div id="achievement-progress" class="achievement-progress" role="progressbar" aria-label="" data-i18n-aria-label="achievements.progressLabel" aria-valuemin="0" aria-valuenow="0">
         <div class="achievement-track"><div id="achievement-fill" class="achievement-fill" style="transform: scaleX(0)"></div></div>
       </div>
-      <nav id="achievement-categories" class="achievement-categories" aria-label="Категории достижений"></nav>
+      <nav id="achievement-categories" class="achievement-categories" aria-label="" data-i18n-aria-label="achievements.categories"></nav>
       <header id="achievement-category-head" class="achievement-category-head">
         <div><h3 id="achievement-category-title"></h3><p id="achievement-category-progress"></p></div>
         <span id="achievement-category-bonus"></span>
@@ -189,24 +198,44 @@
   <div id="workshop-overlay" class="overlay museum-overlay workshop-overlay" aria-hidden="true" inert hidden>
     <section class="museum-panel progression-panel" role="dialog" aria-modal="true" aria-labelledby="workshop-title">
       <header class="museum-head">
-        <div><h2 id="workshop-title">МАСТЕРСКАЯ</h2><p>Постоянные улучшения за кристаллы престижа.</p><output id="workshop-wallet" class="workshop-wallet" aria-label="Кристаллы"></output></div>
-        <button id="close-workshop" class="icon-button" type="button" aria-label="Закрыть мастерскую">×</button>
+        <div><h2 id="workshop-title"><!--i18n:menu.workshop--></h2><p><!--i18n:workshop.note--></p><output id="workshop-wallet" class="workshop-wallet" aria-label="" data-i18n-aria-label="workshop.crystals"></output></div>
+        <button id="close-workshop" class="icon-button" type="button" aria-label="" data-i18n-aria-label="workshop.close">×</button>
       </header>
       <div id="workshop-grid" class="artifacts-grid workshop-grid"></div>
+    </section>
+  </div>
+
+  <div id="expedition-overlay" class="overlay museum-overlay expedition-overlay" aria-hidden="true" inert hidden>
+    <section class="museum-panel progression-panel expedition-panel" role="dialog" aria-modal="true" aria-labelledby="expedition-title" aria-describedby="expedition-note">
+      <canvas id="expedition-canvas" class="expedition-canvas" aria-hidden="true"></canvas>
+      <div class="expedition-content">
+        <header class="museum-head">
+          <div><h2 id="expedition-title"><!--i18n:menu.expedition--></h2><p id="expedition-note"><!--i18n:expedition.note--></p></div>
+          <button id="close-expedition" class="icon-button" type="button" aria-label="" data-i18n-aria-label="expedition.close">×</button>
+        </header>
+        <div class="expedition-stats">
+          <p id="expedition-time" role="timer"></p><p id="expedition-distance"></p><p id="expedition-best"></p>
+        </div>
+        <p id="expedition-status" role="status"></p>
+        <div class="expedition-actions">
+          <button id="expedition-start" class="find-sell" type="button" data-action-sound><span aria-hidden="true">⛏</span> <!--i18n:expedition.start--></button>
+          <button id="expedition-tap" class="find-sell" type="button" hidden><span aria-hidden="true">⛏</span> <!--i18n:expedition.tap--></button>
+        </div>
+      </div>
     </section>
   </div>
 
   <div id="prestige-overlay" class="overlay museum-overlay prestige-overlay" aria-hidden="true" inert hidden>
     <section class="museum-panel progression-panel prestige-panel" role="dialog" aria-modal="true" aria-labelledby="prestige-title">
       <div id="prestige-content" class="prestige-content">
-        <header class="museum-head"><div><p class="eyebrow">ПРЕСТИЖ</p><h2 id="prestige-title">НОВАЯ ШАХТА</h2><p>Начни новый спуск и получи кристаллы для мастерской.</p></div></header>
+        <header class="museum-head"><div><p class="eyebrow"><!--i18n:menu.prestige--></p><h2 id="prestige-title"><!--i18n:prestige.title--></h2><p><!--i18n:prestige.note--></p></div></header>
         <div id="prestige-dialog-preview" class="prestige-preview"></div>
         <div class="prestige-lists">
-          <div class="prestige-list"><h3>СГОРИТ</h3><ul><li>Монеты, все навыки древа и их эффекты</li><li>Глубина, порода и доступ к забоям</li><li>Оффлайн-доход и прогресс забега</li></ul></div>
-          <div class="prestige-list keep"><h3>ОСТАНЕТСЯ</h3><ul><li>Музей, витрина и бонусы коллекций</li><li>Артефакты и их уровни</li><li>Достижения и бонусы категорий</li><li>Кристаллы и мастерская</li><li>Рекорды, общая статистика, звук и подсказки</li></ul></div>
+          <div class="prestige-list"><h3><!--i18n:prestige.lost--></h3><ul><li><!--i18n:prestige.lostSkills--></li><li><!--i18n:prestige.lostDepth--></li><li><!--i18n:prestige.lostRun--></li></ul></div>
+          <div class="prestige-list keep"><h3><!--i18n:prestige.kept--></h3><ul><li><!--i18n:prestige.keptCollections--></li><li><!--i18n:prestige.keptArtifacts--></li><li><!--i18n:prestige.keptAchievements--></li><li><!--i18n:prestige.keptWorkshop--></li><li><!--i18n:prestige.keptRecords--></li></ul></div>
         </div>
         <p id="prestige-start" class="prestige-start"></p>
-        <div class="prestige-actions"><button id="confirm-prestige" class="find-sell" type="button" data-action-sound>НАЧАТЬ ЗАНОВО</button><button id="cancel-prestige" class="panel-link" type="button">Отмена</button></div>
+        <div class="prestige-actions"><button id="confirm-prestige" class="find-sell" type="button" data-action-sound><!--i18n:prestige.confirm--></button><button id="cancel-prestige" class="panel-link" type="button"><!--i18n:prestige.cancel--></button></div>
       </div>
       <div id="prestige-collapse" tabindex="-1" hidden><div id="prestige-shards" aria-hidden="true"></div><p id="prestige-collapse-caption" role="status"></p></div>
     </section>
@@ -215,22 +244,22 @@
   <div id="tree-overlay" class="overlay tree-overlay" aria-hidden="true" inert hidden>
     <div class="tree-panel" role="dialog" aria-modal="true" aria-labelledby="tree-title">
       <header id="tree-header" class="tree-header">
-        <div class="tree-title"><h2 id="tree-title">ДРЕВО СКИЛЛОВ</h2><p id="tree-summary"></p></div>
-        <div class="tree-tools"><button id="tree-museum" class="panel-link" type="button" aria-controls="museum-overlay">МУЗЕЙ</button><span id="tree-coins">◈ 0</span><button id="close-tree" class="icon-button" type="button" aria-label="Закрыть древо скиллов">×</button></div>
+        <div class="tree-title"><h2 id="tree-title"><!--i18n:tree.title--></h2><p id="tree-summary"></p></div>
+        <div class="tree-tools"><button id="tree-museum" class="panel-link" type="button" aria-controls="museum-overlay"><!--i18n:menu.museum--></button><span id="tree-coins">◈ 0</span><button id="close-tree" class="icon-button" type="button" aria-label="" data-i18n-aria-label="tree.close">×</button></div>
       </header>
-      <p id="tree-hint" role="status" hidden>Начни с любой ветки у шахты и двигайся по линии. Древо можно двигать и приближать.</p>
+      <p id="tree-hint" role="status" hidden><!--i18n:tree.hint--></p>
       <div id="tree-scroll" class="tree-scroll">
         <div id="tree-world" class="tree-world">
           <canvas id="tree-lines" class="tree-lines" aria-hidden="true"></canvas>
           <div id="tree-labels"></div>
           <div id="tree-nodes"></div>
-          <div class="tree-hub" role="img" aria-label="Шахта, всегда открыта"><span class="tree-hub-icon" aria-hidden="true">⛏</span><span class="tree-hub-name">ШАХТА</span></div>
+          <div class="tree-hub" role="img" aria-label="" data-i18n-aria-label="tree.hubLabel"><span class="tree-hub-icon" aria-hidden="true">⛏</span><span class="tree-hub-name"><!--i18n:tree.hub--></span></div>
         </div>
       </div>
-      <div id="tree-zoom" class="tree-zoom" role="group" aria-label="Масштаб древа">
-        <button id="tree-zoom-in" type="button" aria-label="Приблизить древо">+</button>
-        <button id="tree-zoom-out" type="button" aria-label="Отдалить древо">−</button>
-        <button id="tree-zoom-reset" type="button" aria-label="Вернуть древо в центр, масштаб 1">⤢</button>
+      <div id="tree-zoom" class="tree-zoom" role="group" aria-label="" data-i18n-aria-label="tree.zoom">
+        <button id="tree-zoom-in" type="button" aria-label="" data-i18n-aria-label="tree.zoomIn">+</button>
+        <button id="tree-zoom-out" type="button" aria-label="" data-i18n-aria-label="tree.zoomOut">−</button>
+        <button id="tree-zoom-reset" type="button" aria-label="" data-i18n-aria-label="tree.zoomReset">⤢</button>
       </div>
       <div id="skill-sheet-layer" class="skill-sheet-layer" aria-hidden="true" inert hidden>
         <div id="skill-shade" class="skill-shade" aria-hidden="true"></div>
@@ -242,7 +271,7 @@
               <div class="skill-heading-meta"><span id="skill-branch"></span><span id="skill-status" class="skill-status"></span></div>
               <h3 id="skill-name"></h3>
             </div>
-            <button id="close-skill" class="skill-close" type="button" aria-label="Закрыть карточку навыка">×</button>
+            <button id="close-skill" class="skill-close" type="button" aria-label="" data-i18n-aria-label="skill.close">×</button>
           </header>
           <p id="skill-description"></p>
           <div class="skill-effect">
@@ -254,7 +283,7 @@
             </div>
           </div>
           <p id="skill-level"></p>
-          <div id="skill-levels" class="skill-levels" role="progressbar" aria-label="Уровень навыка" aria-valuemin="0"></div>
+          <div id="skill-levels" class="skill-levels" role="progressbar" aria-label="" data-i18n-aria-label="skill.levelLabel" aria-valuemin="0"></div>
           <div id="skill-actions" class="skill-actions">
             <button id="skill-buy" class="skill-buy" type="button" data-action-sound></button>
             <p id="skill-buy-note" hidden></p>
@@ -269,7 +298,7 @@
   <div id="find-overlay" class="overlay find-overlay" aria-hidden="true" inert hidden>
     <article id="find-card" class="find-card" role="dialog" aria-modal="true" aria-labelledby="find-name">
       <span id="find-counter" class="find-counter" hidden></span>
-      <p id="cut-title" class="cut-title" hidden>ЮВЕЛИРНЫЙ СТОЛ</p>
+      <p id="cut-title" class="cut-title" hidden></p>
       <div id="find-aura" class="find-aura" aria-hidden="true"></div>
       <canvas id="find-stone" class="find-stone" aria-hidden="true"></canvas>
       <div class="find-info">
@@ -281,22 +310,22 @@
         <p id="cut-summary" class="cut-summary" hidden></p>
       </div>
       <div id="cut-controls" class="cut-controls" hidden>
-        <button id="cut-stop" class="cut-stop" type="button" aria-label="Зафиксировать маркер огранки" aria-keyshortcuts="Space Enter" data-action-sound>
+        <button id="cut-stop" class="cut-stop" type="button" aria-label="" data-i18n-aria-label="find.stopMarker" aria-keyshortcuts="Space Enter" data-action-sound>
           <canvas id="cut-meter" class="cut-meter" aria-hidden="true"></canvas>
-          <span id="cut-prompt" class="cut-prompt">ТАП — ЗАФИКСИРОВАТЬ</span>
+          <span id="cut-prompt" class="cut-prompt"><!--i18n:find.cutPrompt--></span>
         </button>
-        <p id="cut-help" class="cut-help">В центре — идеал · тап, пробел или Enter</p>
+        <p id="cut-help" class="cut-help"><!--i18n:find.cutHelp--></p>
       </div>
       <div id="find-primary" class="find-primary">
         <button id="find-sell" class="find-sell" type="button" aria-keyshortcuts="1" data-action-sound></button>
       </div>
       <div id="find-actions" class="find-actions">
-        <button id="find-cut" class="find-cut find-action" type="button" aria-keyshortcuts="3" data-action-sound hidden><span class="action-label"><span class="action-glyph" aria-hidden="true">◇</span>ОГРАНИТЬ</span><small id="find-cut-fee"></small></button>
-        <button id="find-showcase" class="find-showcase find-action" type="button" aria-keyshortcuts="2" data-action-sound><span class="action-label"><span class="action-glyph" aria-hidden="true">▦</span>НА ВИТРИНУ</span></button>
-        <button id="find-museum" class="find-museum find-action" type="button" aria-keyshortcuts="4" data-action-sound hidden><span class="action-label"><span class="action-glyph" aria-hidden="true">▥</span><span id="find-museum-label">В МУЗЕЙ</span></span><small id="find-museum-hint">вечный бонус</small></button>
+        <button id="find-cut" class="find-cut find-action" type="button" aria-keyshortcuts="3" data-action-sound hidden><span class="action-label"><span class="action-glyph" aria-hidden="true">◇</span><!--i18n:find.cut--></span><small id="find-cut-fee"></small></button>
+        <button id="find-showcase" class="find-showcase find-action" type="button" aria-keyshortcuts="2" data-action-sound><span class="action-label"><span class="action-glyph" aria-hidden="true">▦</span><!--i18n:find.display--></span></button>
+        <button id="find-museum" class="find-museum find-action" type="button" aria-keyshortcuts="4" data-action-sound hidden><span class="action-label"><span class="action-glyph" aria-hidden="true">▥</span><span id="find-museum-label"></span></span><small id="find-museum-hint"></small></button>
       </div>
       <p id="find-reason" class="find-reason" hidden></p>
-      <button id="find-redo" class="find-cut find-redo" type="button" aria-keyshortcuts="3" data-action-sound hidden><span>ПЕРЕДЕЛАТЬ</span><small id="find-redo-fee"></small></button>
+      <button id="find-redo" class="find-cut find-redo" type="button" aria-keyshortcuts="3" data-action-sound hidden><span><!--i18n:find.redo--></span><small id="find-redo-fee"></small></button>
     </article>
   </div>
   <div id="find-edge" aria-hidden="true"></div>
@@ -310,21 +339,21 @@
         <span id="artifact-symbol" class="artifact-symbol"></span>
       </div>
       <h2 id="artifact-find-name"></h2>
-      <p class="artifact-kind">АРТЕФАКТ</p>
+      <p class="artifact-kind"><!--i18n:artifacts.kind--></p>
       <p id="artifact-description" class="artifact-description"></p>
       <p id="artifact-effect" class="artifact-value"></p>
       <p id="artifact-upgrade" class="artifact-upgrade" hidden></p>
       <div class="artifact-level-block">
         <p id="artifact-find-level"></p>
-        <div id="artifact-find-levels" class="skill-levels" role="progressbar" aria-label="Уровень артефакта" aria-valuemin="0" aria-valuemax="5"></div>
+        <div id="artifact-find-levels" class="skill-levels" role="progressbar" aria-label="" data-i18n-aria-label="artifacts.levelLabel" aria-valuemin="0" aria-valuemax="5"></div>
       </div>
-      <button id="collect-artifact" class="find-sell artifact-claim" type="button" aria-keyshortcuts="Space Enter" data-action-sound>ЗАБРАТЬ</button>
+      <button id="collect-artifact" class="find-sell artifact-claim" type="button" aria-keyshortcuts="Space Enter" data-action-sound><!--i18n:action.claim--></button>
     </article>
   </div>
   <div id="offline-overlay" class="overlay offline-overlay" aria-hidden="true" inert hidden>
     <section class="offline-card" role="dialog" aria-modal="true" aria-labelledby="offline-title" aria-describedby="offline-time offline-power offline-stones offline-coins offline-limit offline-cap">
       <span class="offline-moon" aria-hidden="true">☾</span>
-      <h2 id="offline-title">ПОКА ТЕБЯ НЕ БЫЛО</h2>
+      <h2 id="offline-title"><!--i18n:offline.title--></h2>
       <p id="offline-time" class="offline-note"></p>
       <p id="offline-power" class="offline-note"></p>
       <div class="offline-totals">
@@ -333,18 +362,19 @@
       </div>
       <p id="offline-limit" class="offline-note"></p>
       <p id="offline-cap" class="offline-note" hidden></p>
-      <div class="offline-actions"><button id="offline-claim" class="find-sell" type="button" data-action-sound>ЗАБРАТЬ</button></div>
+      <div class="offline-actions"><button id="offline-claim" class="find-sell" type="button" data-action-sound><!--i18n:action.claim--></button></div>
     </section>
   </div>
   <div id="luck-banner" class="progress-banner" role="status" aria-live="polite"></div>
   <div id="depth-banner" class="progress-banner" role="status" aria-live="polite"></div>
   <div id="milestone-banner" class="progress-banner" role="status" aria-live="polite"></div>
   <div id="mythic-banner" class="progress-banner" role="status"></div>
-  <div id="storage-warning" role="status" hidden>Прогресс не сохранится автоматически — экспортируй его в настройках</div>
+  <div id="storage-warning" role="status" hidden><!--i18n:save.unavailable--></div>
   <div id="toast" role="status" aria-live="polite"></div>
   <p id="announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
   <noscript>Для игры включи JavaScript. Интернет и установка не нужны.</noscript>
   <script src="./bootstrap.js"></script>
+  <script src="./i18n.js"></script>
   <script src="./platform.js"></script>
   <script src="./storage.js"></script>
   <script src="./audio.js"></script>
@@ -359,5 +389,6 @@
   <script src="./self-check-progression.js"></script>
   <script src="./self-check.js"></script>
   <script src="./main.js"></script>
+  <script src="./expedition.js"></script>
 </body>
 </html>

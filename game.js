@@ -7,13 +7,15 @@
         crystals: 0, prestigeCount: 0, workshop: Object.fromEntries(Object.keys(CONFIG.workshop).map(id => [id, 0])),
         runStats: { coins: 0, maxDepth: 1 }, runBreaks: 0, pendingAchievementCoins: 0, legacyEconomyBonus: false,
         lastSeen: null, offlineMs: 0, saleHistory: Object.fromEntries(zaboiIds.map(id => [id, { prices: [], next: 0 }])),
+        expedition: { day: "", best: 0 },
         skills: Object.fromEntries(Object.keys(CONFIG.skills).map(id => [id, 0])),
         zaboi: "soft", zaboiBreaks: Object.fromEntries(zaboiIds.map(id => [id, 0])),
         depth: 1, depthBreaks: 0, totalBreaks: 0, epicBreaks: 0, veinBreaks: 0,
         rock: freshRock(rockHitsFor("soft", 0, 1), random), showcase: [], autoSell: false, autoSellFilter: validateAutoSellFilter(), best: null, finds: null, cuts: 0, perfectCuts: 0,
         museum: [], museumRecords: {}, museumMilestones: [], museumCarry: null,
         artifacts: {}, pendingArtifact: null, unseenArtifacts: false, artifactDust: 0, dustBreaks: 0,
-        stats: newLifetimeStats(), achievements: new Set(), unseenAchievements: false, audio: { ...CONFIG.audio.defaults }
+        stats: newLifetimeStats(), achievements: new Set(), unseenAchievements: false, audio: { ...CONFIG.audio.defaults },
+        settings: { lang: "auto" }
       };
     }
 
@@ -255,6 +257,7 @@
     function copyStone(stone) {
       const copy = { type: stone.type, weight: stone.weight, seed: stone.seed };
       if (stone.zaboi !== undefined) copy.zaboi = stone.zaboi;
+      if (stone.run !== undefined) copy.run = stone.run;
       if (stone.cut) copy.cut = { phase: stone.cut.phase, basePrice: stone.cut.basePrice, quality: stone.cut.quality, multiplier: stone.cut.multiplier, retryUsed: stone.cut.retryUsed, position: stone.cut.position };
       if (stone.cut?.baseAchievementBonus !== undefined) copy.cut.baseAchievementBonus = stone.cut.baseAchievementBonus;
       return copy;
@@ -294,7 +297,9 @@
       const zaboi = stone.zaboi ?? "soft";
       const minWeight = zaboi === "soft" ? CONFIG.legacyBalance.minWeights[mineral.id] ?? mineral.minW : mineral.minW * CONFIG.zaboi[zaboi].weight;
       return Number.isFinite(stone.weight) && stone.weight >= minWeight && stone.weight <= maxStoneWeight(mineral, zaboi) + 1e-10
-        && Number.isInteger(stone.seed) && stone.seed >= 0 && stone.seed <= 4294967295 && (stone.cut === undefined || validCut(stone.cut, tasteLevel));
+        && Number.isInteger(stone.seed) && stone.seed >= 0 && stone.seed <= 4294967295
+        && (stone.run === undefined || (Number.isSafeInteger(stone.run) && stone.run >= 0))
+        && (stone.cut === undefined || validCut(stone.cut, tasteLevel));
     }
 
     function offerOfflineReward(since = null, now = Date.now()) {
@@ -304,20 +309,25 @@
       }
       const reward = calculateOfflineReward(saveState, stats);
       if (!reward) { saveState.offlineMs = 0; return false; }
-      const minutes = Math.floor(reward.elapsed / 60000), hours = Math.floor(minutes / 60);
-      ui.offlineTime.textContent = [hours >= 24 && `${Math.floor(hours / 24)} д`, hours % 24 && `${hours % 24} ч`, minutes % 60 && `${minutes % 60} мин`].filter(Boolean).join(" ");
-      ui.offlinePower.textContent = `${CONFIG.zaboi[stats.zaboi].name} ПОРОДА · ${effectPercent(CONFIG.offline.efficiency)} мощности`;
-      ui.offlineStones.textContent = `Камней: ${formatNumber(reward.stones)}`;
-      ui.offlineCoins.textContent = `◈ ${priceFormatter.format(reward.coins)}`;
-      ui.offlineLimit.textContent = `Лимит: ${stats.offlineLimitHours} ч`;
-      ui.offlineCap.textContent = reward.capped ? "Больше не копится — заходи чаще" : "";
-      ui.offlineCap.hidden = !reward.capped;
+      renderOfflineReward(reward);
       if (ui.offlineOverlay.hidden) {
         offlineOpener = document.activeElement;
         openScreen(ui.offlineOverlay); ui.offlineOverlay.scrollTop = 0;
         ui.offlineClaim.focus({ preventScroll: true });
       }
       return true;
+    }
+
+    function renderOfflineReward(reward) {
+      const minutes = Math.floor(reward.elapsed / 60000), hours = Math.floor(minutes / 60);
+      ui.offlineTime.textContent = [hours >= 24 && t("unit.days", { value: Math.floor(hours / 24) }),
+        hours % 24 && t("unit.hours", { value: hours % 24 }), minutes % 60 && t("unit.minutes", { value: minutes % 60 })].filter(Boolean).join(" ");
+      ui.offlinePower.textContent = t("offline.power", { face: CONFIG.zaboi[stats.zaboi].name, efficiency: effectPercent(CONFIG.offline.efficiency) });
+      ui.offlineStones.textContent = t("offline.stones", { count: formatNumber(reward.stones) });
+      ui.offlineCoins.textContent = `◈ ${priceFormatter.format(reward.coins)}`;
+      ui.offlineLimit.textContent = t("offline.limit", { hours: stats.offlineLimitHours });
+      ui.offlineCap.textContent = reward.capped ? t("offline.cap") : "";
+      ui.offlineCap.hidden = !reward.capped;
     }
 
     function flyOfflineCoins() {
@@ -361,17 +371,17 @@
         (button ?? ui.scene).focus({ preventScroll: true });
       }
       offlineOpener = null;
-      ui.announcement.textContent = `Оффлайн-доход: ${formatNumber(reward.coins)} монет. Расколов: ${formatNumber(reward.breaks)}.`;
+      announce(() => t("offline.reward", { coins: formatNumber(reward.coins), breaks: formatNumber(reward.breaks) }));
     }
 
     function zaboiLockHint(face) {
-      return `Купи «${CONFIG.skills[face.skill].name}» в древе за ◈ ${formatNumber(skillCost(face.skill, 0))}.`;
+      return t("hud.unlockFace", { name: CONFIG.skills[face.skill].name, cost: formatNumber(skillCost(face.skill, 0)) });
     }
 
     function switchZaboi(id) {
       if (worldPaused() || zaboiTransition || id === saveState.zaboi || !Object.hasOwn(CONFIG.zaboi, id)) return false;
       const face = CONFIG.zaboi[id];
-      if (!zaboiUnlocked(id, saveState.skills)) { MineAudio.play("deny"); showToast(zaboiLockHint(face)); return false; }
+      if (!zaboiUnlocked(id, saveState.skills)) { MineAudio.play("deny"); showToast(() => zaboiLockHint(face)); return false; }
       MineAudio.play("ui");
       zaboiTransition = { previous: saveState.rock.hp > 0 ? boulder : null, elapsed: 0 };
       saveState.zaboi = id; stats = recomputeStats(); saveState.rock = freshRock(stats.maxHits);
@@ -395,7 +405,7 @@
       // Уже оплаченная попытка восстанавливается после перезагрузки без повторной пошлины.
       persistSave(); animateCoins(); updateControls(); renderFindPanel(); drawFindStone();
       ui.cutStop.focus({ preventScroll: true });
-      ui.announcement.textContent = `Огранка. Пошлина ${formatNumber(fee)} монет списана. Попади в яркое ядро: тап, пробел или Enter.`;
+      announce(() => t("find.cutting", { fee: formatNumber(fee) }));
       return true;
     }
 
@@ -417,8 +427,20 @@
         flashEdge("#ffe09360");
       }
       ui.findSell.focus({ preventScroll: true });
-      ui.announcement.textContent = `${CONFIG.cutting.results[result.quality].label}. Множитель ${cut.multiplier.toFixed(2)}, цена ${formatNumber(stoneIncome(find.stone))} монет. 1 — продать, 2 — на витрину.${stats.museumUnlocked ? " 4 — в музей." : ""}`;
+      const price = stoneIncome(find.stone), museum = stats.museumUnlocked;
+      announce(() => t("find.cutAnnounce", { quality: CONFIG.cutting.results[result.quality].label,
+        multiplier: cutMultiplierFormatter.format(result.multiplier), price: formatNumber(price), museum: museum ? t("find.keyMuseum") : "" }));
       return true;
+    }
+
+    function renderFindDetails(stone, cutSpeed) {
+      const mineral = mineralsById[stone.type];
+      ui.findName.textContent = mineral.name; ui.findRarity.textContent = CONFIG.rarities[mineral.rarity].label;
+      if (cutSpeed !== 1) {
+        const speed = document.createElement("small"); speed.className = "find-cut-speed"; speed.textContent = t("find.speed", { speed: cutSpeed });
+        ui.findRarity.append(" ", speed);
+      }
+      ui.findWeight.textContent = formatWeight(stone.weight);
     }
 
     function showNextFind() {
@@ -438,12 +460,7 @@
       ui.findCard.classList.remove("selling", "donating"); ui.findStone.style.opacity = ""; ui.findStone.style.transform = "";
       ui.findCard.style.setProperty("--rarity", rarity.color);
       ui.findCard.dataset.rarity = mineral.rarity;
-      ui.findName.textContent = mineral.name; ui.findRarity.textContent = rarity.label;
-      if (cutSpeed !== 1) {
-        const speed = document.createElement("small"); speed.className = "find-cut-speed"; speed.textContent = `шкала ×${cutSpeed}`;
-        ui.findRarity.append(" ", speed);
-      }
-      ui.findWeight.textContent = formatWeight(stone.weight);
+      renderFindDetails(stone, cutSpeed);
       renderFindPanel(false);
       ui.findCounter.hidden = queue.stones.length === 1;
       ui.findCounter.textContent = `${queue.index + 1} / ${queue.stones.length}`;
@@ -456,8 +473,9 @@
       }
       updateHealth();
       (stone.cut?.phase === "cutting" ? ui.cutStop : ui.findSell).focus({ preventScroll: true });
-      ui.announcement.textContent = stone.cut?.phase === "cutting" ? "Оплаченная огранка восстановлена. Тап, пробел или Enter — зафиксировать маркер."
-        : `${mineral.name}, ${formatWeight(stone.weight)}, ${formatNumber(stoneIncome(stone))} монет. 1 — продать, 2 — на витрину.${stats.cuttingUnlocked && !stone.cut ? " 3 — огранить." : ""}${stats.museumUnlocked ? " 4 — в музей (только новый тип)." : ""}`;
+      const cutting = stone.cut?.phase === "cutting", price = stoneIncome(stone), canCut = stats.cuttingUnlocked && !stone.cut, museum = stats.museumUnlocked;
+      announce(() => cutting ? t("find.resumedCut") : t("find.announce", { name: mineral.name, weight: formatWeight(stone.weight),
+        price: formatNumber(price), cut: canCut ? t("find.keyCut") : "", museum: museum ? t("find.keyMuseumNew") : "" }));
     }
 
     function chooseFind(action) {
@@ -469,7 +487,7 @@
         const sale = sellStone(stone); value = sale.value;
         animateCoins(); if (sale.lucky) showLuckySale();
       }
-      else if (action === "showcase") { saveState.showcase.push(copyStone(stone)); saveState.stats.shelfFirst = true; stats = recomputeStats(); }
+      else if (action === "showcase") { const shown = copyStone(stone); shown.run = saveState.prestigeCount; saveState.showcase.push(shown); saveState.stats.shelfFirst = true; stats = recomputeStats(); }
       else {
         find.museumDonation = donateToMuseum(stone);
         if (!find.museumDonation) return;
@@ -510,8 +528,10 @@
       }
        if (action === "sell") window.MineTutorial?.notify("sold");
        updateControls(); updateBestDisplay(); persistSave();
-       ui.announcement.textContent = action === "sell" ? `Продано за ${formatNumber(value)} монет.` : action === "showcase" ? `${mineralsById[stone.type].name} на витрине. Бонус +${Math.round(stats.showcaseBonus * 100)}%.`
-        : `${mineralsById[stone.type].name} в коллекции.${find.museumDonation.refund ? ` Реставратор выплатил ${formatNumber(find.museumDonation.refund)} монет.` : ""}`;
+      const mineral = mineralsById[stone.type], bonus = Math.round(stats.showcaseBonus * 100), refund = find.museumDonation?.refund;
+      announce(() => action === "sell" ? t("find.sold", { coins: formatNumber(value) })
+        : action === "showcase" ? t("find.displayed", { name: mineral.name, bonus })
+        : t("find.donated", { name: mineral.name, refund: refund ? t("find.refund", { coins: formatNumber(refund) }) : "" }));
       if (reduceMotion) finishFindAction();
     }
 
@@ -527,7 +547,7 @@
         flashGlow(ui.museumChip);
         flashEdge("#ffe09350");
         const mineral = mineralsById[stone.type];
-        showToast("В КОЛЛЕКЦИИ: " + mineral.name.toLocaleUpperCase("ru-RU"), CONFIG.rarities[mineral.rarity].color);
+        showToast(() => t("find.donationToast", { name: mineral.name.toUpperCase() }), CONFIG.rarities[mineral.rarity].color);
         if (museumDonation.milestones.length) showMuseumMilestone(museumDonation.milestones[museumDonation.milestones.length - 1]);
       }
     }
@@ -576,7 +596,8 @@
             cave = buildCave(saveState.depth);
           }
           depthBanner = 1.5;
-          animateBanner(ui.depthBanner, "ГЛУБИНА " + saveState.depth);
+          const depth = saveState.depth;
+          animateBanner(ui.depthBanner, () => t("hud.depth", { depth }));
           updateBestDisplay();
         }
         releaseStones(result, point);
@@ -615,7 +636,7 @@
           const value = sales.reduce((sum, sale) => sum + sale.value, 0);
           flashRarity(bestRarity, ui.scene);
           if (sales.some(sale => sale.lucky)) showLuckySale();
-          ui.announcement.textContent = `Автопродажа: ${automatic.length} находок, ${formatNumber(value)} монет.`;
+          announce(() => t("find.autoSold", { count: automatic.length, coins: formatNumber(value) }));
         }
       }
        if (manual.length) {

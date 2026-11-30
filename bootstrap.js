@@ -1,6 +1,6 @@
     "use strict";
-    const VERSION = "0.9.11";
-    const BUILD_DATE = "2026-11-29";
+    const VERSION = "0.9.17";
+    const BUILD_DATE = "2026-11-30";
     const HOSTED = ["http:", "https:"].includes(location.protocol);
     const recentErrors = [];
     let nextError = 0;

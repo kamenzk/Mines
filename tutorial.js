@@ -4,8 +4,9 @@
       const events = { find: "hit", sold: "sell", tree: "tree", bought: "buy" };
       const bubble = document.createElement("aside"), ring = document.createElement("div");
       bubble.className = "tutorial-bubble"; bubble.hidden = true;
-      bubble.innerHTML = '<p role="status"></p><button type="button">Пропустить</button><button type="button" class="tutorial-ok" hidden>ПОНЯТНО</button>';
+      bubble.innerHTML = '<p role="status"></p><button type="button"></button><button type="button" class="tutorial-ok" hidden></button>';
       const [message, skip, okay] = bubble.children;
+      setMessage(skip, () => t("tutorial.skip")); setMessage(okay, () => t("tutorial.ok"));
       ring.className = "tutorial-ring"; ring.hidden = true; ring.setAttribute("aria-hidden", "true");
       document.body.append(ring, bubble);
 

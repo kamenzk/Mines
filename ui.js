@@ -129,7 +129,7 @@
     }
 
     function revealContents(el) {
-      if (reduceMotion || el === ui.offlineOverlay || el === ui.prestigeOverlay || el === ui.settingsOverlay) return;
+      if (reduceMotion || el === ui.offlineOverlay || el === ui.prestigeOverlay || el === ui.settingsOverlay || el.id === "expedition-overlay") return;
       if (el === ui.artifactFindOverlay) {
         revealArtifactFind();
       } else if (el === ui.findOverlay) {
@@ -228,7 +228,7 @@
     function renderAutoSellSettings() {
       const section = document.createElement("fieldset");
       section.className = "settings-autosell"; section.disabled = !stats.autoSellUnlocked;
-      section.innerHTML = '<legend>АВТОПРОДАЖА</legend><p>Продавать автоматически</p><div class="autosell-chips"></div>';
+      section.innerHTML = `<legend>${t("settings.autoSellTitle")}</legend><p>${t("settings.autoSellRarities")}</p><div class="autosell-chips"></div>`;
       const chips = section.lastElementChild;
       for (const id of rarityOrder) {
         const { label, color } = CONFIG.rarities[id], chip = document.createElement("label"), input = document.createElement("input");
@@ -239,7 +239,7 @@
       }
       if (section.disabled) {
         const hint = document.createElement("p"); hint.className = "autosell-hint";
-        hint.textContent = "Открывается в древе: Автоматизация → Дрон-сбытчик";
+        hint.textContent = t("settings.unlockAutoSell");
         section.append(hint);
       }
       ui.settingsOverlay.querySelector(".settings-autosell")?.remove();
@@ -305,7 +305,7 @@
     }
 
     function animateBanner(el, text) {
-      el.textContent = text; el.classList.add("visible");
+      setMessage(el, text); el.classList.add("visible");
       animateVisual(el, [
         { opacity: 0, transform: "translate(-50%, 8px) scale(0.9)" },
         { opacity: 1, transform: "translate(-50%, 0) scale(1)", offset: 0.16 },
@@ -316,20 +316,24 @@
 
     function showLuckySale() {
       flashEdge("#ffe09377");
-      animateBanner(ui.luckBanner, "УДАЧА ×2"); luckRemaining = 1.5;
+      animateBanner(ui.luckBanner, () => t("hud.luck")); luckRemaining = 1.5;
     }
 
+    const drillPeriodFormatter = mineNumberFormat({ minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    const cutMultiplierFormatter = mineNumberFormat({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
     function formatWeight(grams) {
-      if (grams < 1) return Number(grams.toFixed(2)) + " г";
-      return weightFormatter.format(grams >= 1000 ? grams / 1000 : grams) + (grams >= 1000 ? " кг" : " г");
+      const kg = grams >= 1000;
+      const weight = grams < 1 ? effectFormatter.format(grams) : weightFormatter.format(kg ? grams / 1000 : grams);
+      return t(kg ? "unit.kilograms" : "unit.grams", { value: weight });
     }
 
     function formatNumber(value) {
       if (!Number.isFinite(value)) return "∞";
       for (const [threshold, suffix] of [[1e12, "T"], [1e9, "B"], [1e6, "M"]]) {
-        if (value >= threshold) return Number((value / threshold).toFixed(2)) + suffix;
+        if (value >= threshold) return effectFormatter.format(value / threshold) + suffix;
       }
-      return priceFormatter.format(Math.round(value)).replace(/\s/g, " ");
+      return priceFormatter.format(Math.round(value));
     }
 
     function warnIfStorageUnavailable() {
@@ -345,18 +349,22 @@
       MineAudio.setMusicEnabled(music);
       MineAudio.setMasterVolume(enabled ? volume : 0);
       ui.sound.setAttribute("aria-pressed", String(enabled));
-      ui.sound.textContent = enabled ? "Звук: вкл" : "Звук: выкл";
+      setMessage(ui.sound, () => t(enabled ? "settings.soundOn" : "settings.soundOff"));
       ui.soundVolume.value = Math.round(volume * 100);
       ui.soundLevel.value = ui.soundVolume.value + "%";
       ui.music.checked = music;
     }
 
     function showToast(text, color = "", debug = false) {
-      ui.toast.textContent = text;
+      setMessage(ui.toast, text);
       ui.toast.style.color = color;
       ui.toast.classList.toggle("debug-feedback", debug);
       ui.toast.classList.add("visible");
       toastRemaining = 1.8;
+    }
+
+    function announce(text) {
+      setMessage(ui.announcement, text);
     }
 
     function animateCoins() {
@@ -374,7 +382,7 @@
 
     function updateBestDisplay() {
       const best = saveState.best;
-      ui.best.textContent = best ? `Лучший: ${mineralsById[best.type].name.toLowerCase()} ${formatWeight(best.weight)} — ${formatNumber(stoneIncome(best))}` : "Лучший: пока нет находок";
+      ui.best.textContent = best ? t("hud.best", { name: mineralsById[best.type].name.toLowerCase(), weight: formatWeight(best.weight), price: formatNumber(stoneIncome(best)) }) : t("hud.noBest");
     }
 
     function renderZaboiPicker() {
@@ -392,14 +400,15 @@
       updateAchievementBadge();
       updateArtifactBadge();
       updatePrestigeUI();
+      window.MineExpedition?.updateDock();
       for (const button of ui.zaboiPicker.children) {
         const id = button.dataset.zaboi, face = CONFIG.zaboi[id], locked = !zaboiUnlocked(id, saveState.skills);
         const price = "×" + effectFormatter.format(face.price), hits = rockHitsFor(id, stats.permanent.sharpPick, saveState.depth);
         button.setAttribute("aria-pressed", String(id === saveState.zaboi));
         button.setAttribute("aria-disabled", String(locked));
-        button.title = locked ? zaboiLockHint(face) : `${hits} прочности · цена ${price} · вес ×${effectFormatter.format(face.weight)}`;
+        button.title = locked ? zaboiLockHint(face) : t("hud.faceDetail", { hits, price, weight: effectFormatter.format(face.weight) });
         button.setAttribute("aria-label", `${face.name}. ${button.title}`);
-        button.querySelector("small").textContent = locked ? CONFIG.skills[face.skill].name : `${hits} ОЗ · ${price}`;
+        button.querySelector("small").textContent = locked ? CONFIG.skills[face.skill].name : t("hud.faceStats", { hits, price });
       }
       ui.health.style.setProperty("--rock-color", CONFIG.zaboi[stats.zaboi].color);
       let available = false;
@@ -415,45 +424,47 @@
         button.classList.toggle("poor", !maxed && !locked && !purchasable);
         const badge = button.querySelector(".node-badge");
         badge.hidden = !maxed && config.max === 1; badge.classList.toggle("is-max", maxed);
-        badge.textContent = maxed ? "МАКС" : `${level}/${config.max}`;
+        badge.textContent = maxed ? t("action.max") : `${level}/${config.max}`;
         button.querySelector(".node-price").textContent = maxed ? "" : "◈ " + formatNumber(cost);
         const icon = button.querySelector(".node-icon");
         icon.textContent = locked ? "" : config.icon; icon.classList.toggle("is-lock", locked);
-        const status = maxed ? "Максимум." : locked ? skillLockHint(config) : purchasable ? "Можно купить." : "Не хватает монет.";
-        const label = `${config.name}, уровень ${level} из ${config.max}. ${maxed ? "" : `Цена ${formatNumber(cost)} монет. `}${status} ${config.description}`;
+        const status = locked && !maxed ? skillLockHint(config) : t(maxed ? "skill.maxStatus" : purchasable ? "skill.buyable" : "skill.poor");
+        const label = t("tree.nodeLabel", { name: config.name, level, max: config.max, price: maxed ? "" : t("tree.nodePrice", { cost: formatNumber(cost) }), status, description: config.description });
         button.setAttribute("aria-label", label);
         button.title = label;
       });
       drawTreeLines();
       ui.treeDot.hidden = !available;
-      ui.openTree.setAttribute("aria-label", "Древо скиллов" + (available ? ". Есть доступные покупки." : ""));
+      ui.openTree.setAttribute("aria-label", t("tree.name") + (available ? t("tree.available") : ""));
       ui.treeCoins.textContent = "◈ " + formatNumber(displayedCoins);
-      ui.treeSummary.textContent = `Глубина ${saveState.depth} / ${Math.max(saveState.depth, stats.maxDepth)} · Урон ${stats.damage} · Продажа ×${effectFormatter.format(stats.saleMultiplier * CONFIG.zaboi[stats.zaboi].price * stats.incomeMultiplier)} · Два камня ${Math.round(stats.doubleChance * 100)}% · Тир ${stats.unlockedTier}/${geologyTiers}`;
+      ui.treeSummary.textContent = t("tree.summary", { depth: saveState.depth, max: Math.max(saveState.depth, stats.maxDepth), damage: stats.damage,
+        sale: effectFormatter.format(stats.saleMultiplier * CONFIG.zaboi[stats.zaboi].price * stats.incomeMultiplier), double: Math.round(stats.doubleChance * 100), tier: stats.unlockedTier, tiers: geologyTiers });
       const bonus = Math.round(stats.showcaseBonus * 100);
       ui.showcaseCount.textContent = `${saveState.showcase.length}/${stats.showcaseSlots}`;
       ui.showcaseBonus.textContent = `+${bonus}%`;
-      ui.showcasePanelBonus.textContent = `Бонус ко всем продажам +${bonus}%`;
-      ui.showcaseChip.setAttribute("aria-label", `Витрина: ${saveState.showcase.length} из ${stats.showcaseSlots}, бонус +${bonus}%`);
-      ui.showcaseNote.textContent = saveState.showcase.length > stats.showcaseSlots ? "Камни и их бонусы сохранены. Для новых камней освободи место или купи стеллажи." : "Уникальные типы дают бонус ко всем продажам";
+      ui.showcasePanelBonus.textContent = t("showcase.totalBonus", { bonus });
+      ui.showcaseChip.setAttribute("aria-label", t("showcase.status", { count: saveState.showcase.length, max: stats.showcaseSlots, bonus }));
+      ui.showcaseNote.textContent = t(saveState.showcase.length > stats.showcaseSlots ? "showcase.overCapacity" : "showcase.note");
       const museumBonus = "+" + weightFormatter.format(stats.museumBonus * 100) + "%";
-      const museumLabel = `Музей: ${stats.museumCount} из ${CONFIG.minerals.length}, бонус ${museumBonus}.` + (stats.museumUnlocked ? "" : " Для новых экспонатов нужен каталог в древе.");
+      const museumLabel = t("museum.status", { count: stats.museumCount, max: CONFIG.minerals.length, bonus: museumBonus, hint: stats.museumUnlocked ? "" : t("museum.catalogNeeded") });
       ui.museumCount.textContent = `${stats.museumCount}/${CONFIG.minerals.length}`;
       ui.museumBonus.textContent = museumBonus;
       ui.museumChip.classList.toggle("locked", !stats.museumUnlocked && !stats.museumCount);
       ui.museumChip.setAttribute("aria-label", museumLabel);
       ui.openMuseum.setAttribute("aria-label", museumLabel);
-      ui.openMuseum.title = stats.museumUnlocked || stats.museumCount ? "Постоянная коллекция минералов" : "Открой каталог в древе скиллов";
+      ui.openMuseum.title = t(stats.museumUnlocked || stats.museumCount ? "museum.permanent" : "museum.catalogHint");
       if (hudSnapshot) {
         if (hudSnapshot.showcaseBonus !== stats.showcaseBonus) pulseChip(ui.showcaseChip);
         if (hudSnapshot.museumBonus !== stats.museumBonus) pulseChip(ui.museumChip);
       }
       hudSnapshot = { showcaseBonus: stats.showcaseBonus, museumBonus: stats.museumBonus };
-      ui.museumTitle.textContent = `МУЗЕЙ ${stats.museumCount}/${CONFIG.minerals.length}`;
+      ui.museumTitle.textContent = t("museum.title", { count: stats.museumCount, max: CONFIG.minerals.length });
       ui.museumPanelBonus.textContent = museumBonus;
       ui.museumLocked.hidden = stats.museumUnlocked;
       ui.museumFill.style.transform = `scaleX(${stats.museumCount / CONFIG.minerals.length})`;
       ui.museumProgress.setAttribute("aria-valuenow", stats.museumCount);
-      ui.museumProgress.setAttribute("aria-valuetext", `${stats.museumCount} из ${CONFIG.minerals.length}. Вехи: ${CONFIG.museumMilestones.map(milestone => `${milestone.count} — ${museumMilestoneEffect(milestone)}`).join(", ")}.`);
+      ui.museumProgress.setAttribute("aria-valuetext", t("museum.progress", { count: stats.museumCount, max: CONFIG.minerals.length,
+        milestones: CONFIG.museumMilestones.map(milestone => `${milestone.count} — ${museumMilestoneEffect(milestone)}`).join(", ") }));
       ui.museumMilestones.querySelectorAll("[data-count]").forEach(label => label.classList.toggle("reached", stats.museumCount >= Number(label.dataset.count)));
       ui.autosell.hidden = !stats.autoSellUnlocked;
       ui.autosell.setAttribute("aria-checked", String(saveState.autoSell));
@@ -461,7 +472,7 @@
       ui.cutCount.textContent = formatNumber(saveState.cuts);
       ui.perfectCutCount.textContent = formatNumber(saveState.perfectCuts);
       ui.drillStatus.classList.toggle("active", stats.drillEnabled);
-      ui.drillLabel.textContent = stats.drillEnabled ? `${stats.drillCount === 2 ? "2 бура" : "Бур"} · ${stats.drillPeriod.toFixed(1)} с / удар` : "Бур не установлен";
+      ui.drillLabel.textContent = stats.drillEnabled ? t("hud.drillRate", { drills: t(stats.drillCount === 2 ? "hud.twoDrills" : "hud.oneDrill"), period: drillPeriodFormatter.format(stats.drillPeriod) }) : t("hud.noDrill");
       ui.drillOffline.hidden = !stats.drillEnabled;
       updateHealth();
       if (selectedSkill) renderSkillSheet(animateSkill);
@@ -487,18 +498,18 @@
       ui.health.setAttribute("aria-valuemax", stats.maxHits);
       ui.health.setAttribute("aria-valuenow", hp);
       ui.healthCount.textContent = `${hp} / ${stats.maxHits}`;
-      ui.depth.textContent = "ГЛУБИНА " + String(saveState.depth).padStart(2, "0");
+      ui.depth.textContent = t("hud.depth", { depth: String(saveState.depth).padStart(2, "0") });
       ui.zaboiLabel.textContent = CONFIG.zaboi[stats.zaboi].name;
-      const descent = saveState.depth < stats.maxDepth ? `Спуск ${saveState.depthBreaks}/${breaksForDepth(saveState.depth)}`
-        : saveState.depth === CONFIG.skills.abyss.effects.depth ? "Предельная глубина" : "Спуск открой в древе";
-      ui.miningDetail.textContent = zaboiTransition ? "Смена забоя…" : hp === 0 ? (find || saveState.finds ? "Выбери, что сделать с находкой" : "Пыль оседает · новая порода…") : `До раскола: ${Math.ceil(hp / stats.damage)} уд. · ${descent}`;
+      const descent = saveState.depth < stats.maxDepth ? t("hud.descent", { progress: saveState.depthBreaks, total: breaksForDepth(saveState.depth) })
+        : t(saveState.depth === CONFIG.skills.abyss.effects.depth ? "hud.maxDepth" : "hud.unlockDescent");
+      ui.miningDetail.textContent = zaboiTransition ? t("hud.switchingFace") : hp === 0 ? t(find || saveState.finds ? "hud.chooseFind" : "hud.respawning") : t("hud.tapsLeft", { hits: Math.ceil(hp / stats.damage), descent });
       ui.scene.setAttribute("aria-disabled", String(!!zaboiTransition || hp === 0));
-      ui.scene.setAttribute("aria-label", zaboiTransition ? "Смена забоя" : hp === 0 ? "Порода расколота. Подожди появления новой." : `Ударить по породе. Прочность ${hp} из ${stats.maxHits}, урон ${stats.damage}. Пробел или Enter — удар.`);
+      ui.scene.setAttribute("aria-label", zaboiTransition ? t("hud.switchFace") : hp === 0 ? t("hud.rockBroken") : t("hud.strikeRock", { hp, max: stats.maxHits, damage: stats.damage }));
     }
 
     function flashRarity(rarity, anchor) {
       if (rarity === "mythic") {
-        animateBanner(ui.mythicBanner, "НЕВОЗМОЖНАЯ НАХОДКА"); mythicRemaining = 1.5;
+        animateBanner(ui.mythicBanner, () => t("hud.mythic")); mythicRemaining = 1.5;
         if (!reduceMotion) {
           const rect = anchor.getBoundingClientRect();
           ui.mythicRays.style.setProperty("--burst", `${rect.left + rect.width / 2}px ${rect.top + rect.height / 2}px`);
@@ -516,7 +527,7 @@
       const changing = animateMode && !ui.findOverlay.hidden && (ui.findCard.dataset.cut || "find") !== (cut?.phase || "find");
       if (changing) snapshotFindPanel();
       if (cut) ui.findCard.dataset.cut = cut.phase; else ui.findCard.removeAttribute("data-cut");
-      ui.cutTitle.hidden = !cut; ui.cutTitle.textContent = cutting ? "ЮВЕЛИРНЫЙ СТОЛ" : "РЕЗУЛЬТАТ ОГРАНКИ";
+      ui.cutTitle.hidden = !cut; ui.cutTitle.textContent = t(cutting ? "find.jewelerTable" : "find.cutResult");
       ui.cutControls.hidden = !cut; ui.cutStop.disabled = !cutting || busy;
       ui.cutPrompt.hidden = !cutting; ui.cutHelp.hidden = !cutting;
       ui.cutResult.hidden = !result; ui.cutSummary.hidden = !result;
@@ -524,29 +535,29 @@
         const quality = CONFIG.cutting.results[cut.quality];
         ui.findCard.style.setProperty("--cut-color", quality.color);
         ui.cutResult.textContent = quality.label;
-        ui.cutSummary.textContent = `База ◈ ${formatNumber(cut.basePrice)} · ×${cut.multiplier.toFixed(2)}`;
+        ui.cutSummary.textContent = t("find.cutSummary", { base: formatNumber(cut.basePrice), multiplier: cutMultiplierFormatter.format(cut.multiplier) });
       }
       const price = stoneIncome(find.stone), fee = cutFee(find.stone), poor = saveState.coins < fee;
-      ui.findPrice.textContent = (cutting ? "БАЗА ◈ " : "◈ ") + formatNumber(cutting ? cut.basePrice : price);
-      ui.findSell.textContent = "ПРОДАТЬ ◈ " + formatNumber(price); ui.findSell.disabled = cutting || busy;
+      ui.findPrice.textContent = cutting ? t("find.basePrice", { price: formatNumber(cut.basePrice) }) : "◈ " + formatNumber(price);
+      ui.findSell.textContent = t("find.sell", { price: formatNumber(price) }); ui.findSell.disabled = cutting || busy;
       ui.findPrimary.hidden = cutting;
       ui.findActions.hidden = cutting;
       ui.findCut.hidden = !stats.cuttingUnlocked || !!cut;
       ui.findCut.disabled = busy; ui.findCut.setAttribute("aria-disabled", String(poor || busy));
-      ui.findCutFee.textContent = poor ? "Не хватает монет" : "пошлина ◈ " + formatNumber(fee);
+      ui.findCutFee.textContent = poor ? t("find.poor") : t("find.cutFee", { fee: formatNumber(fee) });
       ui.findRedo.hidden = !result || !stats.cutRetryUnlocked || cut.retryUsed;
       ui.findRedo.disabled = busy; ui.findRedo.setAttribute("aria-disabled", String(poor || busy));
-      ui.findRedoFee.textContent = poor ? "Не хватает монет" : "пошлина ◈ " + formatNumber(fee);
+      ui.findRedoFee.textContent = ui.findCutFee.textContent;
       const reason = showcaseReason(find.stone);
       ui.findShowcase.hidden = cutting; ui.findShowcase.disabled = cutting || busy || !!reason;
-      ui.findReason.hidden = cutting || !reason; ui.findReason.textContent = reason;
+      ui.findReason.hidden = cutting || !reason; ui.findReason.textContent = reason ? t(reason) : "";
       ui.findShowcase.setAttribute("aria-describedby", "find-reason");
       const donated = saveState.museum.includes(find.stone.type);
       ui.findMuseum.hidden = !stats.museumUnlocked || cutting;
       ui.findMuseum.disabled = cutting || busy || donated;
-      ui.findMuseumLabel.textContent = donated ? "Уже в музее" : "В МУЗЕЙ";
-      ui.findMuseumHint.textContent = donated ? "тип уже сдан" : stats.museumRefundRate ? "50% цены + бонус" : "вечный бонус";
-      ui.findMuseum.title = donated ? "Этот тип уже в постоянной коллекции" : stats.museumRefundRate ? "В коллекцию навсегда. Реставратор выплатит 50% цены." : "В коллекцию навсегда, без выплаты монет";
+      ui.findMuseumLabel.textContent = t(donated ? "find.alreadyDonated" : "find.museum");
+      ui.findMuseumHint.textContent = t(donated ? "find.typeDonated" : stats.museumRefundRate ? "find.refundAndBonus" : "find.permanentBonus");
+      ui.findMuseum.title = t(donated ? "find.inCollection" : stats.museumRefundRate ? "find.donationRefund" : "find.donationFree");
       if (changing) {
         animateVisual(ui.findCard, [{ opacity: 0, transform: "translateY(14px) scale(0.985)" }, { opacity: 1, transform: "none" }], "--dur-in", 0, true);
         revealContents(ui.findOverlay);

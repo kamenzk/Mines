@@ -2,7 +2,7 @@
 
 window.MinePlatform = (() => {
   const status = { authorized: false, savedAt: null, error: false };
-  const platform = { available: false, init, ready, gameplayStart, gameplayStop, loadCloud, saveCloud, status };
+  const platform = { available: false, lang: null, init, ready, gameplayStart, gameplayStop, loadCloud, saveCloud, status };
   let ysdk, player, initialization, playerReady, readySent = false, playing = false;
   let lastWrite = -Infinity, writing = false, pending;
 
@@ -34,6 +34,7 @@ window.MinePlatform = (() => {
     } catch (_) { return false; }
     finally { if (!ysdk) script?.remove(); }
     if (!ysdk) return false;
+    platform.lang = ysdk.environment?.i18n?.lang ?? null;
     platform.available = true;
     playerReady = initPlayer();
     return true;
